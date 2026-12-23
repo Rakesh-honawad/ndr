@@ -1,0 +1,81 @@
+package com.dellivery.ndr.conversation;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/** Deterministic reading of common replies. A null result means "not sure". */
+public final class Rules {
+    private Rules() {}
+
+    /** Lower-case words separated and padded by single spaces. */
+    static String norm(String text) {
+        return " " + String.join(" ", text.toLowerCase().trim().split("[\\s,.!?;:\u0964]+")) + " ";
+    }
+
+    public static boolean isStop(String text) {
+        String t = norm(text);
+        return t.equals(" stop ") || t.contains(" stop bhejna ") || t.contains(" stop messaging ")
+                || t.contains(" stop sending ") || t.contains(" unsubscribe ");
+    }
+
+    private static final Set<String> YES = Set.of(
+            " yes ", " yes correct ", " ok ", " okay ", " haan ", " haan sahi hai ",
+            " \u0939\u093E\u0901 ", " \u0939\u093E\u0901 \u0938\u0939\u0940 \u0939\u0948 ",
+            " \u0B86\u0BAE\u0BCD ", " \u0B86\u0BAE\u0BCD \u0B9A\u0BB0\u0BBF ");
+
+    /** True only when the whole message is a confirmation, so "yes but evening" is not one. */
+    public static boolean isYes(String text) {
+        return YES.contains(norm(text));
+    }
+
+    public static String slot(String text) {
+        String t = norm(text);
+        Map<String, String[]> words = new LinkedHashMap<>();
+        words.put("morning", new String[] {"morning", "subah", "\u0938\u0941\u092C\u0939", "\u0B95\u0BBE\u0BB2\u0BC8"});
+        words.put("afternoon", new String[] {"afternoon", "dopahar", "\u0926\u094B\u092A\u0939\u0930", "\u0BAE\u0BA4\u0BBF\u0BAF\u0BAE\u0BCD"});
+        words.put("evening", new String[] {"evening", "shaam", "sham", "\u0936\u093E\u092E", "\u0BAE\u0BBE\u0BB2\u0BC8"});
+        String found = null;
+        for (var e : words.entrySet()) {
+            for (String w : e.getValue()) {
+                if (t.contains(" " + w + " ")) {
+                    if (found != null && !found.equals(e.getKey())) return null;
+                    found = e.getKey();
+                }
+            }
+        }
+        return found;
+    }
+
+    /** Days from today: 0, 1 or 2. Null if absent or if two different days are mentioned. */
+    public static Integer dayOffset(String text) {
+        String t = norm(text)
+                .replaceAll(" (today|aaj|tomorrow|kal) (nahi|nahin) ", " ")
+                .replaceAll(" not (today|tomorrow) ", " ");
+        boolean two = false;
+        for (String w : new String[] {"day after tomorrow", "parso", "parson",
+                "\u092A\u0930\u0938\u094B\u0902", "\u0BA8\u0BBE\u0BB3\u0BC8 \u0BAE\u0BB1\u0BC1\u0BA8\u0BBE\u0BB3\u0BCD"}) {
+            if (t.contains(" " + w + " ")) {
+                two = true;
+                t = t.replace(" " + w + " ", " ");
+            }
+        }
+        boolean one = has(t, "tomorrow", "kal", "\u0915\u0932", "\u0BA8\u0BBE\u0BB3\u0BC8");
+        boolean zero = has(t, "today", "aaj", "\u0906\u091C", "\u0B87\u0BA9\u0BCD\u0BB1\u0BC1");
+        if ((two ? 1 : 0) + (one ? 1 : 0) + (zero ? 1 : 0) != 1) return null;
+        return two ? 2 : one ? 1 : 0;
+    }
+
+    private static boolean has(String t, String... words) {
+        for (String w : words) if (t.contains(" " + w + " ")) return true;
+        return false;
+    }
+
+    /** TMS rule: today to 3 days ahead, never Sunday. Pass today's date in Asia/Kolkata. */
+    public static boolean validDate(LocalDate date, LocalDate today) {
+        return !date.isBefore(today) && !date.isAfter(today.plusDays(3))
+                && date.getDayOfWeek() != DayOfWeek.SUNDAY;
+    }
+}

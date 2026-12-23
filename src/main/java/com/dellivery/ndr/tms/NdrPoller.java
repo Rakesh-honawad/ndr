@@ -21,7 +21,7 @@ public class NdrPoller {
                      @Value("${tms.api-key:}") String key) {
         this.jdbc = jdbc; System.out.println("Poller key present: " + !key.isBlank());
         this.tms = key.isBlank() ? null
-                : new TmsClient(url, key, new RateLimiter(30, 60_000), Duration.ofSeconds(10), 500);
+                : TmsClients.of(url, key);
     }
 
     @Scheduled(fixedDelay = 4000)
@@ -40,5 +40,6 @@ public class NdrPoller {
         page = next.isNumber() ? next.asInt() : 1;
     }
 }
+
 
 
