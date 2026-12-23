@@ -53,6 +53,12 @@ public class TmsClient {
         return new Result(Status.UNKNOWN, null);
     }
 
+    /** Body of a successful GET, or null. */
+    public String get(String path) throws InterruptedException {
+        HttpResponse<String> r = send(builder(path).GET().build());
+        if (r != null && r.statusCode() == 200) return r.body(); System.out.println("TMS GET failed: " + (r == null ? "no response" : r.statusCode())); return null;
+    }
+
     private HttpRequest.Builder builder(String path) {
         return HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(timeout)
@@ -80,3 +86,5 @@ public class TmsClient {
         return last;
     }
 }
+
+
