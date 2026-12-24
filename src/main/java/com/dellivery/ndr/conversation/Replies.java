@@ -10,7 +10,7 @@ public final class Replies {
         if (text.codePoints().anyMatch(c -> c >= 0x0B80 && c <= 0x0BFF)) return "ta";
         if (text.codePoints().anyMatch(c -> c >= 0x0900 && c <= 0x097F)) return "hi";
         String t = Rules.norm(text);
-        if (t.matches(".* (haan|nahi|kal|parso|hai|karo|bhej|chahiye|mein|shaam|subah|dopahar) .*")) return "hinglish";
+        if (t.matches(".* (haan|nahi|se|dunga|karo|theek|chahiye|kal|parso|hai|karo|bhej|chahiye|mein|shaam|subah|dopahar) .*")) return "hinglish";
         if (t.matches(".* (tomorrow|today|please|morning|evening|afternoon) .*")) return "en";
         return previous; // "ok" or "yes" alone does not change the language
     }

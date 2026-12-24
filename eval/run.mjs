@@ -7,17 +7,19 @@ const limit = Number(process.argv[3] || 45)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 async function call(url, body, key) {
+  let last = 'no response'
   for (let i = 0; i < 6; i++) {
     const r = await fetch(url, {
       method: body ? 'POST' : 'GET',
       headers: { 'Content-Type': 'application/json', ...(key && { Authorization: 'Bearer ' + key }) },
       body: body && JSON.stringify(body),
     }).catch(() => null)
+    if (r) last = r.status + ' ' + (await r.clone().text()).slice(0, 200)
     if (r?.ok) return r.json()
     if (r && r.status < 500 && r.status !== 429) throw new Error(r.status + ' ' + url)
     await sleep(r?.status === 429 ? 20000 : 2000)
   }
-  throw new Error('gave up on ' + url)
+  throw new Error('gave up on ' + url + ' last status ' + last)
 }
 
 // its own tenant, so the eval does not share the app poller's rate limit

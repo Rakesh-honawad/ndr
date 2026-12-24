@@ -16,19 +16,23 @@ public final class Rules {
     }
 
     public static boolean isStop(String text) {
-        String t = norm(text);
-        return t.equals(" stop ") || t.contains(" stop bhejna ") || t.contains(" stop messaging ")
-                || t.contains(" stop sending ") || t.contains(" unsubscribe ");
+        String t = norm(text.replace('\u2019', '\''));
+        return t.equals(" stop ") || t.matches(".* (stop (bhejna|messaging|sending)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)|(message|msg) (mat|na) (karo|karna|bhejo|bhejna)) .*");
     }
 
-    private static final Set<String> YES = Set.of(
-            " yes ", " yes correct ", " ok ", " okay ", " haan ", " haan sahi hai ",
-            " \u0939\u093E\u0901 ", " \u0939\u093E\u0901 \u0938\u0939\u0940 \u0939\u0948 ",
-            " \u0B86\u0BAE\u0BCD ", " \u0B86\u0BAE\u0BCD \u0B9A\u0BB0\u0BBF ");
+    private static final Set<String> YES = Set.of("yes", "yeah", "yep", "ok", "okay", "sure", "confirm", "confirmed",
+            "haan", "ha", "theek", "thik", "sahi", "\u0939\u093E\u0901", "\u0920\u0940\u0915", "\u0B86\u0BAE\u0BCD", "\u0B9A\u0BB0\u0BBF");
+    private static final Set<String> FILLER = Set.of("please", "go", "ahead", "ji", "hai", "correct", "do", "it", "kar",
+            "karo", "that's", "right", "\u091C\u0940", "\u0939\u0948", "\u0938\u0939\u0940");
 
-    /** True only when the whole message is a confirmation, so "yes but evening" is not one. */
+    /** Every word must be a yes or a filler, so "yes but evening" is not a confirmation. */
     public static boolean isYes(String text) {
-        return YES.contains(norm(text));
+        boolean yes = false;
+        for (String w : norm(text).trim().split(" ")) {
+            if (YES.contains(w)) yes = true;
+            else if (!FILLER.contains(w)) return false;
+        }
+        return yes;
     }
 
     public static String slot(String text) {

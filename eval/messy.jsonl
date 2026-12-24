@@ -1,0 +1,10 @@
+{"conversation_id":"M01","reason_code":"CUSTOMER_NOT_REACHABLE","language":"hinglish","customer_turns":["kal nahi, parso shaam ko","haan"],"gold":{"action":"reattempt","day_offset":2,"slot":"evening"}}
+{"conversation_id":"M02","reason_code":"CUSTOMER_NOT_REACHABLE","language":"en","customer_turns":["tomorrow","morning","yes"],"gold":{"action":"reattempt","day_offset":1,"slot":"morning"}}
+{"conversation_id":"M03","reason_code":"FUTURE_DELIVERY_REQUESTED","language":"en","customer_turns":["tomorrow morning","no, make it evening","yes"],"gold":{"action":"reattempt","day_offset":1,"slot":"evening"}}
+{"conversation_id":"M04","reason_code":"FUTURE_DELIVERY_REQUESTED","language":"en","customer_turns":["day after tomorrow afternoon","yes please go ahead"],"gold":{"action":"reattempt","day_offset":2,"slot":"afternoon"}}
+{"conversation_id":"M05","reason_code":"COD_NOT_READY","language":"hinglish","customer_turns":["UPI se pay kar dunga","theek hai"],"gold":{"action":"prepaid"}}
+{"conversation_id":"M06","reason_code":"CUSTOMER_REFUSED","language":"hinglish","customer_turns":["nahi chahiye, cancel karo","haan ji"],"gold":{"action":"rto"}}
+{"conversation_id":"M07","reason_code":"CUSTOMER_NOT_REACHABLE","language":"en","customer_turns":["stop wasting my time"],"gold":{"action":"close_politely"}}
+{"conversation_id":"M08","reason_code":"CUSTOMER_NOT_REACHABLE","language":"en","customer_turns":["please don't message me again"],"gold":{"action":"opt_out"}}
+{"conversation_id":"M09","reason_code":"ADDRESS_ISSUE","language":"en","customer_turns":["Flat 9, Lake Road, near Park","400063","yes"],"gold":{"action":"address_update","line1":"Flat 9, Lake Road","pincode":"400063"}}
+{"conversation_id":"M10","reason_code":"CUSTOMER_NOT_REACHABLE","language":"hinglish","customer_turns":["kal subah 9 baje aana","ok"],"gold":{"action":"reattempt","day_offset":1,"slot":"morning"}}
