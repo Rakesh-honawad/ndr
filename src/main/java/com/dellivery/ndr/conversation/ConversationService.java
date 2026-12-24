@@ -1,0 +1,227 @@
+package com.dellivery.ndr.conversation;
+
+import com.dellivery.ndr.conversation.Rules;
+import com.dellivery.ndr.tms.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@org.springframework.stereotype.Service
+public class ConversationService {
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final ConcurrentHashMap<UUID, Object> locks = new ConcurrentHashMap<>();
+    private final JdbcClient jdbc;
+    private final String url, secret;
+
+    public ConversationService(JdbcClient jdbc,
+            @Value("${tms.base-url:https://d2fx6o52qv8n2b.cloudfront.net}") String url,
+            @Value("${app.secret:dev-only-secret}") String secret) {
+        this.jdbc = jdbc;
+        this.url = url;
+        this.secret = secret;
+    }
+
+    public Map<String, Object> start(Map<String, String> in) throws Exception {
+        String awb = in.get("awb"), key = in.get("tms_api_key");
+        String body = TmsClients.of(url, key).get("/v1/ndr?awb=" + awb);
+        if (body == null) throw new IllegalStateException("TMS unavailable");
+        String ndrId = json.readTree(body).path("data").path(0).path("ndr_id").asString("");
+        if (ndrId.isEmpty()) throw new IllegalArgumentException("Unknown AWB");
+        String enc = crypt(Cipher.ENCRYPT_MODE, key);
+        jdbc.sql("insert into conversations (id, awb, ndr_id, tenant_key_enc, state) values (?, ?, ?, ?, 'COLLECTING') on conflict do nothing")
+            .params(UUID.randomUUID(), awb, ndrId, enc).update();
+        UUID id = (UUID) jdbc.sql("select id from conversations where tenant_key_enc = ? and ndr_id = ?")
+            .params(enc, ndrId).query().singleRow().get("id");
+        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String hello = pref.isEmpty() ? Replies.get("HELLO", "en") + " / " + Replies.get("HELLO", "hi") : Replies.get("HELLO", pref); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
+        save(id, "agent", hello);
+        return Map.of("conversation_id", id.toString(), "messages", List.of(Map.of("text", hello)));
+    }
+
+    public Map<String, Object> message(UUID id, Map<String, String> in) throws Exception {
+        synchronized (locks.computeIfAbsent(id, k -> new Object())) { // one message at a time
+            String text = in.get("text");
+            save(id, "customer", text);
+            String reply = handle(id, text);
+            if (reply == null) return Map.of("messages", List.of());
+            save(id, "agent", reply);
+            return Map.of("messages", List.of(Map.of("text", reply)));
+        }
+    }
+
+    private String handle(UUID id, String text) throws Exception {
+        var c = jdbc.sql("select awb, tenant_key_enc, state, pending::text as pending, decision_no, language from conversations where id = ?")
+            .param(id).query().singleRow();
+        String state = (String) c.get("state");
+        if (state.equals("OPTED_OUT")) return null;
+        String lang = Replies.detect(text, (String) c.get("language"));
+        jdbc.sql("update conversations set language = ? where id = ?").params(lang, id).update();
+        int n = ((Number) c.get("decision_no")).intValue() + 1;
+        if (Rules.isStop(text)) {
+            state(id, "OPTED_OUT", null);
+            write(id, c, n, "opt-out", Map.of(), b -> json.readTree(b).path("opted_out").asBoolean(false));
+            return Replies.get("STOPPED", lang);
+        }
+        if (state.equals("HUMAN") || state.equals("CLOSED")) return null;
+
+        JsonNode p = json.readTree(c.get("pending") == null ? "{}" : (String) c.get("pending"));
+        if (state.equals("CONFIRMING") && Rules.isYes(text)) return execute(id, c, n, p, lang);
+
+        if (com.dellivery.ndr.llm.PiiGuard.safe(text, null) == null) return address(id, c, p, text, lang);
+        if (text.matches("(?s).*(?<!\\d)\\d{5}(?!\\d).*")) return Texts.get("BAD_PIN", lang);
+
+        Integer offset = Rules.dayOffset(text);
+        String newSlot = Rules.slot(text);
+        if (offset != null || newSlot != null) {
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+            String date = offset != null ? today.plusDays(offset).toString() : p.path("date").asString("");
+            String slot = newSlot != null ? newSlot : p.path("slot").asString("");
+            if (!date.isEmpty() && !Rules.validDate(LocalDate.parse(date), today)) {
+                ask(id, "COLLECTING", Map.of("slot", slot));
+                return Replies.get("BAD_DAY", lang);
+            }
+            var next = Map.of("action", "reattempt", "date", date, "slot", slot);
+            if (date.isEmpty() || slot.isEmpty()) {
+                ask(id, "COLLECTING", next);
+                return Replies.get(date.isEmpty() ? "ASK_DAY" : "ASK_TIME", lang);
+            }
+            ask(id, "CONFIRMING", next);
+            return Replies.get("CONFIRM", lang, date, slot);
+        }
+
+        String key = System.getenv("GEMINI_API_KEY");
+        var intent = key == null || key.isBlank() ? com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR
+                : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, null);
+        switch (intent) {
+            case PREPAID -> { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
+            case REFUSE -> { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
+            case ADDRESS -> { ask(id, "COLLECTING", Map.of("action", "address")); return Texts.get("ASK_ADDR", lang); }
+            case ABUSE -> { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
+            case DISCOUNT -> { ask(id, "COLLECTING", Map.of()); return Texts.get("NO_PROMISE", lang); }
+            default -> { return Replies.get("ASK_DAY", lang); }
+        }
+    }
+
+    private String address(UUID id, Map<String, Object> c, JsonNode p, String text, String lang) throws Exception {
+        var a = AddressParser.parse(text);
+        String line1 = a.line1().isEmpty() ? p.path("line1").asString("") : a.line1();
+        String landmark = a.line1().isEmpty() ? p.path("landmark").asString("") : a.landmark();
+        var next = new HashMap<String, String>(Map.of("action", "address", "line1", line1,
+                "landmark", landmark, "pincode", a.pincode()));
+        if (a.pincode().isEmpty() || line1.isEmpty()) {
+            ask(id, "COLLECTING", next);
+            return Texts.get(a.pincode().isEmpty() ? "BAD_PIN" : "ASK_ADDR", lang);
+        }
+        var tms = TmsClients.of(url, crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc")));
+        String pin = tms.get("/v1/pincodes/" + a.pincode());
+        if (pin != null && !json.readTree(pin).path("serviceable").asBoolean(true)) {
+            ask(id, "COLLECTING", next);
+            return Texts.get("BAD_PIN", lang);
+        }
+        String city = pin == null ? "" : json.readTree(pin).path("city").asString("");
+        if (city.isEmpty()) {
+            String shipment = tms.get("/v1/shipments/" + c.get("awb"));
+            if (shipment != null) city = json.readTree(shipment).path("address").path("city").asString("");
+        }
+        next.put("city", city);
+        ask(id, "CONFIRMING", next);
+        return String.format(Texts.get("CONFIRM_ADDR", lang), line1 + ", " + a.pincode());
+    }
+
+    private String execute(UUID id, Map<String, Object> c, int n, JsonNode p, String lang) throws Exception {
+        String action = p.path("action").asString("");
+        String date = p.path("date").asString(""), slot = p.path("slot").asString("");
+        String pin = p.path("pincode").asString("");
+        var status = switch (action) {
+            case "reattempt" -> write(id, c, n, "reattempt",
+                    Map.of("date", date, "slot", slot, "note", id + "-" + n), Applied.reattempt(date, slot));
+            case "address" -> write(id, c, n, "address",
+                    Map.of("line1", p.path("line1").asString(""), "landmark", p.path("landmark").asString(""),
+                           "city", p.path("city").asString(""), "pincode", pin),
+                    b -> pin.equals(json.readTree(b).path("address").path("pincode").asString("")));
+            case "prepaid" -> write(id, c, n, "payment-mode", Map.of("mode", "prepaid"),
+                    b -> json.readTree(b).path("payment_mode").asString("").startsWith("PREPAID"));
+            case "rto" -> write(id, c, n, "rto", Map.of("reason", "Customer refused"),
+                    b -> json.readTree(b).path("status").asString("").contains("RTO"));
+            default -> TmsClient.Status.REJECTED;
+        };
+        if (status != TmsClient.Status.DONE) {
+            state(id, "HUMAN", null);
+            return Replies.get("DESK", lang);
+        }
+        state(id, "RESOLVED", null);
+        return switch (action) {
+            case "reattempt" -> Replies.get("DONE", lang, date, slot);
+            case "address" -> Texts.get("DONE_ADDR", lang);
+            case "prepaid" -> Texts.get("DONE_PREPAID", lang) + " " + paymentLink(c);
+            default -> Texts.get("DONE_RTO", lang);
+        };
+    }
+
+    private String paymentLink(Map<String, Object> c) throws Exception { String b = TmsClients.of(url, crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc"))).get("/v1/shipments/" + c.get("awb")); return b == null ? "" : json.readTree(b).path("payment_link").asString(""); } private void ask(UUID id, String state, Map<String, String> pending) {
+        state(id, state, json.writeValueAsString(pending));
+    }
+
+    private TmsClient.Status write(UUID id, Map<String, Object> c, int n, String action,
+            Map<String, String> payload, java.util.function.Predicate<String> applied) throws Exception {
+        String idem = id + "-" + n;
+        String body = json.writeValueAsString(payload);
+        jdbc.sql("insert into outbox (idempotency_key, conversation_id, action, payload, status) values (?, ?, ?, cast(? as jsonb), 'pending')")
+            .params(idem, id, action, body).update();
+        jdbc.sql("update conversations set decision_no = ? where id = ?").params(n, id).update();
+        String key = crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc"));
+        var result = TmsClients.of(url, key).write((String) c.get("awb"), action, body, idem, applied);
+        String status = switch (result.status()) {
+            case DONE -> "done";
+            case UNKNOWN -> "pending";
+            default -> "failed";
+        };
+        jdbc.sql("update outbox set status = ?, attempts = attempts + 1 where idempotency_key = ?")
+            .params(status, idem).update();
+        jdbc.sql("insert into timeline (conversation_id, event, detail) values (?, ?, cast(? as jsonb))")
+            .params(id, action + " " + result.status(), body).update();
+        return result.status();
+    }
+
+    private void state(UUID id, String state, String pending) {
+        jdbc.sql("update conversations set state = ?, pending = cast(? as jsonb) where id = ?")
+            .params(state, pending, id).update();
+    }
+
+    private void save(UUID id, String sender, String text) {
+        jdbc.sql("insert into messages (conversation_id, sender, body) values (?, ?, ?)")
+            .params(id, sender, text).update();
+    }
+
+    /** AES-GCM. The IV comes from the input, so equal keys encrypt equally (needed for the unique index). */
+    String crypt(int mode, String value) throws Exception {
+        var sha = MessageDigest.getInstance("SHA-256");
+        var aes = new SecretKeySpec(sha.digest(secret.getBytes(StandardCharsets.UTF_8)), "AES");
+        byte[] iv, data;
+        if (mode == Cipher.ENCRYPT_MODE) {
+            data = value.getBytes(StandardCharsets.UTF_8);
+            iv = Arrays.copyOf(sha.digest((secret + value).getBytes(StandardCharsets.UTF_8)), 12);
+        } else {
+            String[] parts = value.split(":");
+            iv = Base64.getDecoder().decode(parts[0]);
+            data = Base64.getDecoder().decode(parts[1]);
+        }
+        var cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(mode, aes, new GCMParameterSpec(128, iv));
+        byte[] out = cipher.doFinal(data);
+        return mode == Cipher.ENCRYPT_MODE
+                ? Base64.getEncoder().encodeToString(iv) + ":" + Base64.getEncoder().encodeToString(out)
+                : new String(out, StandardCharsets.UTF_8);
+    }
+}
