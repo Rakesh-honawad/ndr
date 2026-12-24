@@ -28,6 +28,30 @@ public class Jobs {
         this.minutes = minutes;
     }
 
+    @Value("${TMS_API_KEY:}")
+    private String tmsKey;
+
+    /** Start chats for new failures only, skipping phones that opted out. */
+    @Scheduled(fixedDelay = 10_000)
+    public void autoStart() {
+        if (tmsKey.isBlank()) return;
+        var awbs = jdbc.sql("""
+                select e.awb from ndr_events e
+                where cast(e.payload->>'attempted_at' as timestamptz) > now() - interval '2 hours'
+                  and not exists (select 1 from conversations c where c.ndr_id = e.ndr_id)
+                  and not exists (select 1 from conversations c join ndr_events o on o.ndr_id = c.ndr_id
+                      where c.state = 'OPTED_OUT' and o.payload->'customer'->>'phone' = e.payload->'customer'->>'phone')
+                limit 2
+                """).query(String.class).list();
+        for (String awb : awbs) {
+            try {
+                service.start(java.util.Map.of("awb", awb, "tms_api_key", tmsKey));
+            } catch (Exception e) {
+                System.out.println("Auto-start failed for " + awb + ": " + e.getClass().getSimpleName());
+            }
+        }
+    }
+
     /** Repeat the last question once; if still silent, hand to the desk. */
     @Scheduled(fixedDelay = 30_000)
     public void remind() {

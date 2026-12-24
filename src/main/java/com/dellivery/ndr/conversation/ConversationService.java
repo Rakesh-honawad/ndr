@@ -44,8 +44,8 @@ public class ConversationService {
             .params(UUID.randomUUID(), awb, ndrId, enc).update();
         UUID id = (UUID) jdbc.sql("select id from conversations where tenant_key_enc = ? and ndr_id = ?")
             .params(enc, ndrId).query().singleRow().get("id");
-        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String hello = pref.isEmpty() ? Replies.get("HELLO", "en") + " / " + Replies.get("HELLO", "hi") : Replies.get("HELLO", pref); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
-        save(id, "agent", hello);
+        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String hello = Openers.hello(json.readTree(body).path("data").path(0).path("reason_code").asString(""), pref); JsonNode ev = json.readTree(body).path("data").path(0); jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) on conflict (ndr_id) do nothing").params(ndrId, awb, ev.toString()).update(); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
+        if (jdbc.sql("select count(*) from messages where conversation_id = ?").param(id).query(Integer.class).single() == 0) save(id, "agent", hello);
         return Map.of("conversation_id", id.toString(), "messages", List.of(Map.of("text", hello)));
     }
 
@@ -102,7 +102,7 @@ public class ConversationService {
 
         String key = System.getenv("GEMINI_API_KEY");
         var intent = key == null || key.isBlank() ? com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR
-                : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, null);
+                : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null));
         switch (intent) {
             case PREPAID -> { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
             case REFUSE -> { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
