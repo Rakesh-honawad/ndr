@@ -60,7 +60,7 @@ public class ConversationService {
         }
     }
 
-    private String handle(UUID id, String text) throws Exception {
+       private String handle(UUID id, String text) throws Exception {
         var c = jdbc.sql("select awb, tenant_key_enc, state, pending::text as pending, decision_no, language from conversations where id = ?")
             .param(id).query().singleRow();
         String state = (String) c.get("state");
@@ -82,14 +82,26 @@ public class ConversationService {
         }
 
         JsonNode p = json.readTree(c.get("pending") == null ? "{}" : (String) c.get("pending"));
+        boolean askedAddress = p.path("action").asString("").equals("address");
         if (state.equals("CONFIRMING") && Rules.isYes(text)) return execute(id, c, n, p, lang);
+        if (askedAddress && Rules.isYes(text)) return Texts.get("ASK_ADDR", lang);
 
         if (com.dellivery.ndr.llm.PiiGuard.safe(text, null) == null) return address(id, c, p, text, lang);
         if (text.matches("(?s).*(?<!\\d)\\d{5}(?!\\d).*")) return Texts.get("BAD_PIN", lang);
 
+        // true while an address-problem order has no corrected address yet
+        boolean addressOpen = jdbc.sql("""
+                select count(*) from ndr_events e where e.awb = ? and e.payload->>'reason_code' = 'ADDRESS_ISSUE'
+                  and not exists (select 1 from outbox o where o.conversation_id = ? and o.action = 'address' and o.status = 'done')
+                """).params(c.get("awb"), id).query(Integer.class).single() > 0;
+
         Integer offset = Rules.dayOffset(text);
         String newSlot = Rules.slot(text);
         if (offset != null || newSlot != null) {
+            if (addressOpen) {
+                if (!askedAddress) ask(id, "COLLECTING", Map.of("action", "address"));
+                return Texts.get("ASK_ADDR", lang);
+            }
             LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
             String date = offset != null ? today.plusDays(offset).toString() : p.path("date").asString("");
             String slot = newSlot != null ? newSlot : p.path("slot").asString("");
@@ -110,6 +122,14 @@ public class ConversationService {
         if ("prepaid".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
         if ("rto".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
 
+        // Possible address text stays on our server: never pass it to the model.
+        boolean digit = text.matches("(?s).*\\p{Nd}.*");
+        boolean street = text.matches("(?isu).*\\b(rd|st|main|phase|gali|mohalla|village|enclave|marg)\\b.*");
+        if ((digit && (addressOpen || askedAddress || street)) || (askedAddress && text.contains(","))) {
+            if (!askedAddress) ask(id, "COLLECTING", Map.of("action", "address"));
+            return Texts.get("ASK_ADDR", lang);
+        }
+
         String key = System.getenv("GEMINI_API_KEY");
         var intent = key == null || key.isBlank() ? com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR
                 : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null));
@@ -120,7 +140,9 @@ public class ConversationService {
             case ABUSE -> { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
             case DISCOUNT -> { ask(id, "COLLECTING", Map.of()); return Texts.get("NO_PROMISE", lang); }
             default -> {
-                String answer = answer(c, text, lang); if (answer != null) return answer; if (p.has("unclear")) { state(id, "HUMAN", null); return Fallback.get("HANDOFF", lang); }
+                String answer = answer(c, text, lang);
+                if (answer != null) return answer;
+                if (p.has("unclear")) { state(id, "HUMAN", null); return Fallback.get("HANDOFF", lang); }
                 ask(id, state, Map.of("action", p.path("action").asString(""), "date", p.path("date").asString(""),
                         "slot", p.path("slot").asString(""), "line1", p.path("line1").asString(""),
                         "landmark", p.path("landmark").asString(""), "city", p.path("city").asString(""),
@@ -180,7 +202,7 @@ public class ConversationService {
         state(id, "RESOLVED", null);
         return switch (action) {
             case "reattempt" -> Replies.get("DONE", lang, date, slot);
-            case "address" -> Texts.get("DONE_ADDR", lang);
+            case "address" -> Texts.get("DONE_ADDR", lang) + " " + Replies.get("ASK_DAY", lang);
             case "prepaid" -> Texts.get("DONE_PREPAID", lang) + " " + paymentLink(c);
             default -> Texts.get("DONE_RTO", lang);
         };
