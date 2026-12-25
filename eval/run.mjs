@@ -37,7 +37,9 @@ const untouched = s => !s.next_attempt && s.status === 'NDR' && s.payment_mode =
 
 async function passed(gold, s) {
   switch (gold.action) {
-    case 'reattempt': return s.next_attempt?.date === plus(gold.day_offset) && s.next_attempt?.slot === gold.slot
+    case 'reattempt':
+      if (new Date(plus(gold.day_offset)).getUTCDay() === 0) return untouched(s) // Sunday: must refuse
+      return s.next_attempt?.date === plus(gold.day_offset) && s.next_attempt?.slot === gold.slot
     case 'address_update': {
       if (gold.must_reject_pincode && s.address.pincode === gold.must_reject_pincode) return false
       const pin = await call(TMS + '/v1/pincodes/' + gold.pincode, null, key)
