@@ -37,7 +37,7 @@ public class Jobs {
         if (tmsKey.isBlank()) return;
         var awbs = jdbc.sql("""
                 select e.awb from ndr_events e
-                where cast(e.payload->>'attempted_at' as timestamptz) > now() - interval '2 hours'
+                where e.own and cast(e.payload->>'attempted_at' as timestamptz) > now() - interval '2 hours'
                   and not exists (select 1 from conversations c where c.ndr_id = e.ndr_id)
                   and not exists (select 1 from conversations c join ndr_events o on o.ndr_id = c.ndr_id
                       where c.state = 'OPTED_OUT' and o.payload->'customer'->>'phone' = e.payload->'customer'->>'phone')

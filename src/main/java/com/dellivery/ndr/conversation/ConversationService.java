@@ -73,7 +73,13 @@ public class ConversationService {
             write(id, c, n, "opt-out", Map.of(), b -> json.readTree(b).path("opted_out").asBoolean(false));
             return Replies.get("STOPPED", lang);
         }
-        if (state.equals("HUMAN") || state.equals("CLOSED")) return null;
+        if (state.equals("CLOSED")) return null;
+        if (state.equals("HUMAN")) {
+            String ack = Fallback.get("WAITING", lang);
+            int quiet = jdbc.sql("select count(*) from messages where conversation_id = ? and (sender = 'human' or body = ?)")
+                    .params(id, ack).query(Integer.class).single();
+            return quiet == 0 ? ack : null;
+        }
 
         JsonNode p = json.readTree(c.get("pending") == null ? "{}" : (String) c.get("pending"));
         if (state.equals("CONFIRMING") && Rules.isYes(text)) return execute(id, c, n, p, lang);
@@ -100,6 +106,10 @@ public class ConversationService {
             return Replies.get("CONFIRM", lang, date, slot);
         }
 
+        String asked = Rules.request(text);
+        if ("prepaid".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
+        if ("rto".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
+
         String key = System.getenv("GEMINI_API_KEY");
         var intent = key == null || key.isBlank() ? com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR
                 : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null));
@@ -109,7 +119,14 @@ public class ConversationService {
             case ADDRESS -> { ask(id, "COLLECTING", Map.of("action", "address")); return Texts.get("ASK_ADDR", lang); }
             case ABUSE -> { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
             case DISCOUNT -> { ask(id, "COLLECTING", Map.of()); return Texts.get("NO_PROMISE", lang); }
-            default -> { return Replies.get("ASK_DAY", lang); }
+            default -> {
+                String answer = answer(c, text, lang); if (answer != null) return answer; if (p.has("unclear")) { state(id, "HUMAN", null); return Fallback.get("HANDOFF", lang); }
+                ask(id, state, Map.of("action", p.path("action").asString(""), "date", p.path("date").asString(""),
+                        "slot", p.path("slot").asString(""), "line1", p.path("line1").asString(""),
+                        "landmark", p.path("landmark").asString(""), "city", p.path("city").asString(""),
+                        "pincode", p.path("pincode").asString(""), "unclear", "1"));
+                return Fallback.get("MENU", lang);
+            }
         }
     }
 
@@ -169,7 +186,26 @@ public class ConversationService {
         };
     }
 
-    private String paymentLink(Map<String, Object> c) throws Exception { String b = TmsClients.of(url, crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc"))).get("/v1/shipments/" + c.get("awb")); return b == null ? "" : json.readTree(b).path("payment_link").asString(""); } private void ask(UUID id, String state, Map<String, String> pending) {
+    private String paymentLink(Map<String, Object> c) throws Exception { String b = TmsClients.of(url, crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc"))).get("/v1/shipments/" + c.get("awb")); return b == null ? "" : json.readTree(b).path("payment_link").asString(""); } private String answer(Map<String, Object> c, String text, String lang) throws Exception {
+        String key = System.getenv("GEMINI_API_KEY");
+        if (key == null || key.isBlank()) return null;
+        var rows = jdbc.sql("select (payload - 'customer' - 'address')::text as facts, payload->'customer'->>'name' as name from ndr_events where awb = ? limit 1")
+                .param(c.get("awb")).query().listOfRows();
+        if (rows.isEmpty()) return null;
+        String safe = com.dellivery.ndr.llm.PiiGuard.safe(text, (String) rows.get(0).get("name"));
+        if (safe == null) return null;
+        String facts = (String) rows.get(0).get("facts");
+        String shipment = TmsClients.of(url, crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc"))).get("/v1/shipments/" + c.get("awb"));
+        if (shipment != null) {
+            JsonNode s = json.readTree(shipment);
+            facts += " CURRENT status=" + s.path("status").asString("") + " payment=" + s.path("payment_mode").asString("")
+                    + " next_attempt=" + s.path("next_attempt").toString();
+        }
+        String language = switch (lang) { case "hi" -> "Hindi"; case "ta" -> "Tamil"; case "hinglish" -> "Hinglish"; default -> "English"; };
+        return new com.dellivery.ndr.llm.Answerer().reply(key, safe, facts, language);
+    }
+
+    private void ask(UUID id, String state, Map<String, String> pending) {
         state(id, state, json.writeValueAsString(pending));
     }
 
@@ -177,9 +213,10 @@ public class ConversationService {
             Map<String, String> payload, java.util.function.Predicate<String> applied) throws Exception {
         String idem = id + "-" + n;
         String body = json.writeValueAsString(payload);
-        jdbc.sql("insert into outbox (idempotency_key, conversation_id, action, payload, status) values (?, ?, ?, cast(? as jsonb), 'pending')")
-            .params(idem, id, action, body).update();
+        // Claim the number first: a crash here only skips a number, it never strands a saved write.
         jdbc.sql("update conversations set decision_no = ? where id = ?").params(n, id).update();
+        jdbc.sql("insert into outbox (idempotency_key, conversation_id, action, payload, status) values (?, ?, ?, cast(? as jsonb), 'pending')")
+        .params(idem, id, action, body).update();
         String key = crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc"));
         var result = TmsClients.of(url, key).write((String) c.get("awb"), action, body, idem, applied);
         String status = switch (result.status()) {

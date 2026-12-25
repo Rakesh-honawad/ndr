@@ -35,6 +35,17 @@ public final class Rules {
         return yes;
     }
 
+    /** Clear requests that should not depend on the LLM. "prepaid", "rto" or null. */
+    public static String request(String text) {
+        String t = norm(text);
+        if (t.matches(".* (don't cancel|cancel mat|not cancel) .*")) return null;
+        if (t.matches(".* (pay online|online pay|online payment|upi) .*") || t.contains("\u0911\u0928\u0932\u093E\u0907\u0928") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD")) return "prepaid";
+        if (t.matches(".* (never ordered|not ordered|didn't order|did not order|order nahi kiya|nahi chahiye|cancel) .*")
+                || t.contains("\u0911\u0930\u094D\u0921\u0930 \u0928\u0939\u0940\u0902 \u0915\u093F\u092F\u093E") || t.contains("\u0930\u0926\u094D\u0926")
+                || t.contains("\u0B86\u0BB0\u0BCD\u0B9F\u0BB0\u0BCD \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8") || t.contains("\u0BB0\u0BA4\u0BCD\u0BA4\u0BC1")) return "rto";
+        return null;
+    }
+
     public static String slot(String text) {
         String t = norm(text);
         Map<String, String[]> words = new LinkedHashMap<>();

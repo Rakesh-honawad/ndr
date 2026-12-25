@@ -1,0 +1,19 @@
+package com.dellivery.ndr.conversation;
+
+public final class Fallback {
+    private Fallback() {}
+
+    public static String get(String key, String lang) {
+        int i = switch (key) { case "MENU" -> 0; case "HANDOFF" -> 1; default -> 2; };
+        return switch (lang) {
+            case "hi" -> new String[] {"माफ़ कीजिए, मैं समझ नहीं पाया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?",
+                    "मैं आपको हमारी टीम से जोड़ रहा हूँ। वे जल्द आपसे बात करेंगे।", "आपका संदेश हमारी टीम को मिल गया है। वे यहीं जवाब देंगे।"}[i];
+            case "hinglish" -> new String[] {"Sorry, main samajh nahi paaya. Aap kya chahte hain: naya din aur time, naya address, online payment, ya parcel wapas?",
+                    "Main aapko hamari team se jod raha hoon. Woh jaldi baat karenge.", "Aapka message hamari team ko mil gaya hai. Woh yahin reply karenge."}[i];
+            case "ta" -> new String[] {"மன்னிக்கவும், புரியவில்லை. புதிய நாள் மற்றும் நேரம், புதிய முகவரி, ஆன்லைன் கட்டணம், அல்லது பார்சலைத் திருப்பி அனுப்புவது, எது வேண்டும்?",
+                    "உங்களை எங்கள் குழுவுடன் இணைக்கிறேன். விரைவில் தொடர்பு கொள்வார்கள்.", "உங்கள் செய்தி எங்கள் குழுவுக்குக் கிடைத்தது. இங்கேயே பதிலளிப்பார்கள்."}[i];
+            default -> new String[] {"Sorry, I did not understand. Would you like a new day and time, a new address, to pay online, or to return the parcel?",
+                    "I am connecting you to our team. They will reply soon.", "Our team has your message and will reply here."}[i];
+        };
+    }
+}

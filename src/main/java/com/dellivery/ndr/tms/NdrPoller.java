@@ -31,8 +31,8 @@ public class NdrPoller {
         if (body == null) return; // same page next time
         JsonNode root = json.readTree(body);
         for (JsonNode e : root.path("data")) {
-            jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) "
-                    + "on conflict (ndr_id) do nothing")
+            jdbc.sql("insert into ndr_events (ndr_id, awb, payload, own) values (?, ?, cast(? as jsonb), true) "
+                    + "on conflict (ndr_id) do update set own = true")
                 .params(e.path("ndr_id").asString(""), e.path("awb").asString(""), e.toString())
                 .update();
         }

@@ -26,7 +26,7 @@ public class WebController {
 
     @GetMapping("/chat/shipments")
     public Object shipments() {
-        return jdbc.sql("select awb, payload->>'reason_code' as reason from ndr_events order by seen_at desc limit 20").query().listOfRows();
+        return jdbc.sql("select awb, payload->>'reason_code' as reason from ndr_events where own order by seen_at desc limit 20").query().listOfRows();
     }
 
     @PostMapping("/chat/start")
