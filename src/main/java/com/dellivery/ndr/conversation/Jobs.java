@@ -63,6 +63,11 @@ public class Jobs {
                   where conversation_id = c.id order by id desc limit 1) m on true
                 where c.state in ('COLLECTING', 'CONFIRMING') and m.sender = 'agent'
                   and m.created_at < now() - make_interval(mins => cast(? as int))
+                  and not exists (select 1 from ndr_events mine
+                      join ndr_events other on other.payload->'customer'->>'phone' = mine.payload->'customer'->>'phone'
+                      join conversations o on o.ndr_id = other.ndr_id
+                      where mine.ndr_id = c.ndr_id and o.tenant_key_enc = c.tenant_key_enc
+                        and o.state = 'OPTED_OUT')
                 """).param(minutes).query().listOfRows();
         for (var r : rows) {
             UUID id = (UUID) r.get("id");
