@@ -96,6 +96,7 @@ public class ConversationService {
                 """).params(c.get("awb"), id).query(Integer.class).single() > 0;
 
         Integer offset = Rules.dayOffset(text);
+        if (offset == null) offset = Rules.weekdayOffset(text, LocalDate.now(ZoneId.of("Asia/Kolkata")));
         String newSlot = Rules.slot(text);
         if (offset != null || newSlot != null) {
             if (addressOpen) {
@@ -107,7 +108,12 @@ public class ConversationService {
             String slot = newSlot != null ? newSlot : p.path("slot").asString("");
             if (!date.isEmpty() && !Rules.validDate(LocalDate.parse(date), today)) {
                 ask(id, "COLLECTING", Map.of("slot", slot));
-                return Replies.get("BAD_DAY", lang);
+                                var open = new ArrayList<String>();
+                for (int i = 0; i <= 3; i++) {
+                    LocalDate d = today.plusDays(i);
+                    if (Rules.validDate(d, today)) open.add(d.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH) + " " + d);
+                }
+                return Replies.get("BAD_DAY", lang) + " " + String.join(", ", open);
             }
             var next = Map.of("action", "reattempt", "date", date, "slot", slot);
             if (date.isEmpty() || slot.isEmpty()) {

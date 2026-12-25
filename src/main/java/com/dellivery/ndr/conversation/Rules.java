@@ -89,6 +89,31 @@ public final class Rules {
     }
 
     /** TMS rule: today to 3 days ahead, never Sunday. Pass today's date in Asia/Kolkata. */
+
+        /** Days from today to a named weekday (0-6), or null if none or two different days. */
+    public static Integer weekdayOffset(String text, LocalDate today) {
+        String t = norm(text);
+        String[][] days = {
+            {"monday", "somvar", "somwar", "\u0938\u094B\u092E\u0935\u093E\u0930", "\u0BA4\u0BBF\u0B99\u0BCD\u0B95\u0BB3\u0BCD"},
+            {"tuesday", "mangalvar", "mangalwar", "\u092E\u0902\u0917\u0932\u0935\u093E\u0930", "\u0B9A\u0BC6\u0BB5\u0BCD\u0BB5\u0BBE\u0BAF\u0BCD"},
+            {"wednesday", "budhvar", "budhwar", "\u092C\u0941\u0927\u0935\u093E\u0930", "\u0BAA\u0BC1\u0BA4\u0BA9\u0BCD"},
+            {"thursday", "guruvar", "guruwar", "\u0917\u0941\u0930\u0941\u0935\u093E\u0930", "\u0BB5\u0BBF\u0BAF\u0BBE\u0BB4\u0BA9\u0BCD"},
+            {"friday", "shukravar", "shukrawar", "\u0936\u0941\u0915\u094D\u0930\u0935\u093E\u0930", "\u0BB5\u0BC6\u0BB3\u0BCD\u0BB3\u0BBF"},
+            {"saturday", "shanivar", "shaniwar", "\u0936\u0928\u093F\u0935\u093E\u0930", "\u0B9A\u0BA9\u0BBF"},
+            {"sunday", "ravivar", "raviwar", "\u0930\u0935\u093F\u0935\u093E\u0930", "\u0B9E\u0BBE\u0BAF\u0BBF\u0BB1\u0BC1"}};
+        Integer found = null;
+        for (int i = 0; i < days.length; i++) {
+            for (String w : days[i]) {
+                if (t.contains(" " + w + " ")) {
+                    int offset = (i + 1 - today.getDayOfWeek().getValue() + 7) % 7;
+                    if (found != null && found != offset) return null;
+                    found = offset;
+                }
+            }
+        }
+        return found;
+    }
+    
     public static boolean validDate(LocalDate date, LocalDate today) {
         return !date.isBefore(today) && !date.isAfter(today.plusDays(3))
                 && date.getDayOfWeek() != DayOfWeek.SUNDAY;
