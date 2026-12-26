@@ -45,6 +45,8 @@ public class GeminiExtractor {
                 System.out.println("Gemini failed: " + response.statusCode());
                 return Intent.UNCLEAR;
             }
+            var used = json.readTree(response.body()).path("usageMetadata");
+            Usage.add(used.path("promptTokenCount").asInt(), used.path("candidatesTokenCount").asInt() + used.path("thoughtsTokenCount").asInt());
             String out = json.readTree(response.body()).path("candidates").path(0)
                     .path("content").path("parts").path(0).path("text").asString("");
             return Intent.valueOf(json.readTree(out).path("intent").asString("UNCLEAR"));

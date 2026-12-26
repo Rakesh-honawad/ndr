@@ -120,7 +120,8 @@ function Ops() {
       </header>
       <div className="cards">
         {m && [['Contacted', m.contacted], ['Replied', m.replied], ['Confirmed', m.confirmed], ['Rebooked or prepaid', `${m.booked} (${m.rescued_pct}%)`],
-          ['Waiting for desk', m.waiting], ['Opted out', m.opted_out], ['Avg time to rebook', m.avg_minutes + ' min']]
+          ['Waiting for desk', m.waiting], ['Opted out', m.opted_out], ['Avg time to rebook', m.avg_minutes + ' min'],
+          ['AI cost per rescue', m.cost_per_rescue_inr == null ? 'No rescue yet' : '₹' + m.cost_per_rescue_inr], ['Handled without AI', m.no_llm_pct + '%']]
           .map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}
       </div>
       <main>

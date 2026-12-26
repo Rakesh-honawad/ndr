@@ -1,0 +1,5 @@
+{
+  "default": {"tone": "friendly", "actions": ["reattempt", "address", "prepaid", "rto"], "languages": ["en", "hi", "hinglish", "ta"]},
+  "Wakefit": {"tone": "formal"},
+  "boAt": {"tone": "friendly"}
+}

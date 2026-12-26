@@ -51,7 +51,7 @@ public class ConversationService {
             .params(UUID.randomUUID(), awb, ndrId, enc).update();
         UUID id = (UUID) jdbc.sql("select id from conversations where tenant_key_enc = ? and ndr_id = ?")
             .params(enc, ndrId).query().singleRow().get("id");
-        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String hello = Openers.hello(json.readTree(body).path("data").path(0).path("reason_code").asString(""), pref); JsonNode ev = json.readTree(body).path("data").path(0); jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) on conflict (ndr_id) do nothing").params(ndrId, awb, ev.toString()).update(); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
+        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String brand = json.readTree(body).path("data").path(0).path("brand").asString(""); String hello = Brands.opener(brand, pref, Openers.hello(json.readTree(body).path("data").path(0).path("reason_code").asString(""), pref)); JsonNode ev = json.readTree(body).path("data").path(0); jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) on conflict (ndr_id) do nothing").params(ndrId, awb, ev.toString()).update(); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
         if (optedOut(id)) {
             state(id, "OPTED_OUT", null);
             return Map.of("conversation_id", id.toString(), "messages", List.of());
@@ -64,7 +64,11 @@ public class ConversationService {
         synchronized (locks.computeIfAbsent(id, k -> new Object())) { // one message at a time
             String text = in.get("text");
             save(id, "customer", text);
+            com.dellivery.ndr.llm.Usage.take();
             String reply = handle(id, text);
+            int[] used = com.dellivery.ndr.llm.Usage.take();
+            if (used[2] > 0) jdbc.sql("insert into llm_usage (conversation_id, input_tokens, output_tokens, calls) values (?, ?, ?, ?)")
+                    .params(id, used[0], used[1], used[2]).update();
             if (reply == null) return Map.of("messages", List.of());
             save(id, "agent", reply);
             return Map.of("messages", List.of(Map.of("text", reply)));
@@ -76,7 +80,8 @@ public class ConversationService {
             .param(id).query().singleRow();
         String state = (String) c.get("state");
         if (state.equals("OPTED_OUT")) return null;
-        String lang = Replies.detect(text, (String) c.get("language"));
+        String brand = brandOf((String) c.get("awb"));
+        String lang = Brands.language(brand, Replies.detect(text, (String) c.get("language")));
         jdbc.sql("update conversations set language = ? where id = ?").params(lang, id).update();
         int n = ((Number) c.get("decision_no")).intValue() + 1;
         if (Rules.isStop(text)) {
@@ -155,8 +160,8 @@ public class ConversationService {
             return reply != null ? reply : Fallback.get("MENU", lang);
         }
         String asked = Rules.request(text);
-        if ("prepaid".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
-        if ("rto".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
+        if ("prepaid".equals(asked)) { return confirm(id, brand, "prepaid", "CONFIRM_PREPAID", lang); }
+        if ("rto".equals(asked)) { return confirm(id, brand, "rto", "CONFIRM_RTO", lang); }
 
         // Possible address text stays on our server: never pass it to the model.
         boolean digit = text.matches("(?s).*\\p{Nd}.*");
@@ -171,8 +176,8 @@ public class ConversationService {
                 : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null));
         switch (intent) {
             case REATTEMPT -> { ask(id, "COLLECTING", Map.of("action", "reattempt")); return Replies.get("ASK_DAY", lang); }
-            case PREPAID -> { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
-            case REFUSE -> { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
+            case PREPAID -> { return confirm(id, brand, "prepaid", "CONFIRM_PREPAID", lang); }
+            case REFUSE -> { return confirm(id, brand, "rto", "CONFIRM_RTO", lang); }
             case ADDRESS -> { ask(id, "COLLECTING", Map.of("action", "address")); return Texts.get("ASK_ADDR", lang); }
             case ABUSE -> { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
             case DISCOUNT -> { ask(id, "COLLECTING", Map.of()); return Texts.get("NO_PROMISE", lang); }
@@ -187,6 +192,21 @@ public class ConversationService {
                 return Fallback.get("MENU", lang);
             }
         }
+    }
+
+    private String brandOf(String awb) {
+        return jdbc.sql("select payload->>'brand' from ndr_events where awb = ? limit 1").param(awb)
+                .query(String.class).optional().orElse("");
+    }
+
+    /** Asks for confirmation, or hands over if this brand does not allow the action. */
+    private String confirm(UUID id, String brand, String action, String text, String lang) {
+        if (!Brands.allows(brand, action)) {
+            state(id, "HUMAN", null);
+            return Fallback.get("HANDOFF", lang);
+        }
+        ask(id, "CONFIRMING", Map.of("action", action));
+        return Texts.get(text, lang);
     }
 
     /** Gives a taken-over or handed-off conversation back to the agent. */
@@ -246,6 +266,10 @@ public class ConversationService {
         String action = p.path("action").asString("");
         String date = p.path("date").asString(""), slot = p.path("slot").asString("");
         String pin = p.path("pincode").asString("");
+        if (!Brands.allows(brandOf((String) c.get("awb")), action)) {
+            state(id, "HUMAN", null);
+            return Fallback.get("HANDOFF", lang);
+        }
         var status = switch (action) {
             case "reattempt" -> write(id, c, n, "reattempt",
                     Map.of("date", date, "slot", slot, "note", id + "-" + n), Applied.reattempt(date, slot));

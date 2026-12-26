@@ -38,6 +38,8 @@ public class Answerer {
                 System.out.println("Gemini failed: " + response.statusCode());
                 return null;
             }
+            var used = json.readTree(response.body()).path("usageMetadata");
+            Usage.add(used.path("promptTokenCount").asInt(), used.path("candidatesTokenCount").asInt() + used.path("thoughtsTokenCount").asInt());
             var out = json.readTree(json.readTree(response.body()).path("candidates").path(0)
                     .path("content").path("parts").path(0).path("text").asString(""));
             String reply = out.path("reply").asString("");
