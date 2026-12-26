@@ -21,10 +21,10 @@ A 40-person desk in Gurugram calls from a spreadsheet. They reach about 35% of c
 | Time to first contact | not given | within 30 minutes |
 | Cost per rescued shipment | not given | ₹10 or less, or explain why |
 
-In the pilot, **rescued** means a fix was written to the TMS. It does not prove the parcel was delivered.
+In the pilot, **rescued** means a re-attempt was booked or the order moved to prepaid. It does not prove the parcel was delivered.
 
 ## Scope
-- Ingest NDR events (polling, plus webhook).
+- Ingest NDR events by polling (no webhook receiver yet).
 - Chat agent: new slot, corrected address, switch to prepaid, confirmed RTO.
 - One reminder, then hand to the desk.
 - Ops console with filters, takeover, timeline and metrics.
@@ -45,9 +45,9 @@ In the pilot, **rescued** means a fix was written to the TMS. It does not prove 
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Write succeeds but the response is lost | Save intent first, retry with the same key, check the timeline |
+| Write succeeds but the response is lost | Save intent first, retry with the same key, read the shipment back to verify |
 | Reused key silently ignores a change | New key per confirmed decision; compare reply with request |
-| 30 requests per minute per key | Per-key limiter; live chats before background sync |
+| 30 requests per minute per key | Per-key limiter; background sync pauses when the budget is low |
 | Webhook drops events | Always poll as well |
 | Address leaks to the LLM | Parse addresses in code; ask again or hand to desk |
 | "stop wasting my time" read as opt-out | Separate STOP phrases from abuse |

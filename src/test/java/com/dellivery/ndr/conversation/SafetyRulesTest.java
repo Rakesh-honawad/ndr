@@ -45,4 +45,14 @@ class SafetyRulesTest {
         assertTrue(Rules.isAbuse("You people are useless idiots, stop wasting my time"));
         assertFalse(Rules.isAbuse("order from Bewakoof, tomorrow"));
     }
+
+    @Test
+    void messyReplies() {
+        assertEquals("evening", Rules.slot("no, evening not morning"));
+        assertEquals("prepaid", Rules.request("no cash, gpay"));
+        assertEquals("rto", Rules.request("I don't want it anymore"));
+        assertNull(Rules.request("don't return it"));
+        assertTrue(Rules.isStop("stop msging me"));
+        assertTrue(Rules.isYes("correct"));
+    }
 }

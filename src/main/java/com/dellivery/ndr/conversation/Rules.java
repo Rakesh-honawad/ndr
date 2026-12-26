@@ -18,7 +18,7 @@ public final class Rules {
     public static boolean isStop(String text) {
         String t = norm(text.replace('\u2019', '\''));
         return t.matches(" (please |pls |plz )?(stop|unsubscribe|band karo|stop it|stop all|stop please|stop pls) ")
-                || t.matches(".* (stop (bhejna|messaging|sending|calling|texting|msg|messages)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)"
+                || t.matches(".* (stop (bhejna|messaging|msging|messaging me|sending|calling|texting|msg|messages)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)"
                         + "|(message|messages|msg) (band karo|band kar do|mat bhejo|mat bhejna|mat karo|mat karna|na karo|na bhejo)) .*")
                 || text.matches("(?s).*(\u092E\u0948\u0938\u0947\u091C|\u092E\u0947\u0938\u0947\u091C|\u0938\u0902\u0926\u0947\u0936) (\u092E\u0924|\u092C\u0902\u0926).*")
                 || text.matches("(?s).*(\u0BAE\u0BC6\u0B9A\u0BC7\u0B9C\u0BCD|\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BBF) (\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BBE\u0BA4|\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BBE\u0BA4|\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD).*");
@@ -70,7 +70,7 @@ public final class Rules {
     public static boolean isYes(String text) {
         boolean yes = false;
         for (String w : norm(text).trim().split(" ")) {
-            if (YES.contains(w)) yes = true;
+            if (YES.contains(w) || w.equals("correct")) yes = true;
             else if (!FILLER.contains(w)) return false;
         }
         return yes;
@@ -80,15 +80,19 @@ public final class Rules {
     public static String request(String text) {
         String t = norm(text);
         if (t.matches(".* (don't cancel|dont cancel|do not cancel|not cancel|cancel (mat|nahi|nahin|na)) .*")) return null;
-        if (t.matches(".* (pay online|online pay|online payment|upi) .*") || t.contains("\u0911\u0928\u0932\u093E\u0907\u0928") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD")) return "prepaid";
-        if (t.matches(".* (never ordered|not ordered|didn't order|did not order|order nahi kiya|nahi chahiye|cancel) .*")
+        if (t.matches(".* (pay online|online pay|online payment|upi|gpay|google pay|phonepe|phone pe|paytm) .*") || t.contains("\u0911\u0928\u0932\u093E\u0907\u0928") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD")) return "prepaid";
+        boolean unwanted = t.matches(".* (return it|return the (parcel|order)|(don't|dont|do not) want (it|this|the order|the parcel)) .*")
+                && dayOffset(text) == null && slot(text) == null && !t.matches(".* (don't|dont|do not|not) return .*");
+        if (unwanted || t.matches(".* (never ordered|not ordered|didn't order|did not order|order nahi kiya|nahi chahiye|cancel) .*")
                 || t.contains("\u0911\u0930\u094D\u0921\u0930 \u0928\u0939\u0940\u0902 \u0915\u093F\u092F\u093E") || t.contains("\u0930\u0926\u094D\u0926")
                 || t.contains("\u0B86\u0BB0\u0BCD\u0B9F\u0BB0\u0BCD \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8") || t.contains("\u0BB0\u0BA4\u0BCD\u0BA4\u0BC1")) return "rto";
         return null;
     }
 
     public static String slot(String text) {
-        String t = norm(text).replaceAll(" eve ", " evening ").replaceAll(" (mrng|morn) ", " morning ");
+        String t = norm(text).replaceAll(" eve ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
+                .replaceAll(" not (morning|afternoon|evening) ", " ")
+                .replaceAll(" (morning|afternoon|evening|subah|dopahar|shaam) (nahi|nahin) ", " ");
         Map<String, String[]> words = new LinkedHashMap<>();
         words.put("morning", new String[] {"morning", "subah", "\u0938\u0941\u092C\u0939", "\u0B95\u0BBE\u0BB2\u0BC8"});
         words.put("afternoon", new String[] {"afternoon", "dopahar", "\u0926\u094B\u092A\u0939\u0930", "\u0BAE\u0BA4\u0BBF\u0BAF\u0BAE\u0BCD"});
