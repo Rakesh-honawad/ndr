@@ -120,10 +120,19 @@ public class ConversationService {
                 ask(id, "COLLECTING", next);
                 return Replies.get(date.isEmpty() ? "ASK_DAY" : "ASK_TIME", lang);
             }
+            if (Rules.slotPassed(LocalDate.parse(date), slot, java.time.LocalDateTime.now(ZoneId.of("Asia/Kolkata")))) {
+                ask(id, "COLLECTING", Map.of("action", "reattempt", "date", date, "slot", ""));
+                return Replies.get("ASK_TIME", lang);
+            }
             ask(id, "CONFIRMING", next);
             return Replies.get("CONFIRM", lang, date, slot);
         }
 
+                // A question about money is answered, never treated as a payment change.
+        if (Rules.request(text) == null && text.matches("(?isu).*(how much|amount|price|kitna|kitne|\u0915\u093F\u0924\u0928|\u0B8E\u0BB5\u0BCD\u0BB5\u0BB3\u0BB5\u0BC1).*")) {
+            String reply = answer(c, text, lang);
+            return reply != null ? reply : Fallback.get("MENU", lang);
+        }
         String asked = Rules.request(text);
         if ("prepaid".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
         if ("rto".equals(asked)) { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }

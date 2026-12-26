@@ -77,7 +77,7 @@ public final class Rules {
                 t = t.replace(" " + w + " ", " ");
             }
         }
-        boolean one = has(t, "tomorrow", "kal", "\u0915\u0932", "\u0BA8\u0BBE\u0BB3\u0BC8");
+        boolean one = has(t, "next day", "tomorrow", "kal", "\u0915\u0932", "\u0BA8\u0BBE\u0BB3\u0BC8");
         boolean zero = has(t, "today", "aaj", "\u0906\u091C", "\u0B87\u0BA9\u0BCD\u0BB1\u0BC1");
         if ((two ? 1 : 0) + (one ? 1 : 0) + (zero ? 1 : 0) != 1) return null;
         return two ? 2 : one ? 1 : 0;
@@ -113,7 +113,11 @@ public final class Rules {
         }
         return found;
     }
-    
+        /** True if the slot is today and already over. Pass the time in Asia/Kolkata. */
+    public static boolean slotPassed(LocalDate date, String slot, java.time.LocalDateTime now) {
+        int end = switch (slot) { case "morning" -> 12; case "afternoon" -> 16; case "evening" -> 20; default -> 24; };
+        return date.equals(now.toLocalDate()) && now.getHour() >= end;
+    }
     public static boolean validDate(LocalDate date, LocalDate today) {
         return !date.isBefore(today) && !date.isAfter(today.plusDays(3))
                 && date.getDayOfWeek() != DayOfWeek.SUNDAY;
