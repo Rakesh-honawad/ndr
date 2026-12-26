@@ -208,8 +208,8 @@ public class ConversationService {
                 return Replies.get(date.isEmpty() ? "ASK_DAY" : "ASK_TIME", lang);
             }
             if (Rules.slotPassed(LocalDate.parse(date), slot, java.time.LocalDateTime.now(ZoneId.of("Asia/Kolkata")))) {
-                ask(id, "COLLECTING", Map.of("action", "reattempt", "date", date, "slot", ""));
-                return Replies.get("ASK_TIME", lang);
+                ask(id, "COLLECTING", Map.of("action", "reattempt", "date", "", "slot", slot));
+                return Fallback.get("SLOT_OVER", lang);
             }
             ask(id, "CONFIRMING", next);
             return Replies.get("CONFIRM", lang, date, slot);

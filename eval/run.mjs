@@ -24,7 +24,7 @@ async function call(url, body, key) {
 
 // its own tenant, so the eval does not share the app poller's rate limit
 const tenant = await call(TMS + '/v1/sandbox/tenants', { name: 'eval' })
-const key = tenant.api_key
+let key = tenant.api_key
 if (!key) throw new Error('No api_key field: ' + Object.keys(tenant))
 
 const all = fs.readFileSync(file, 'utf8').trim().split('\n').map(JSON.parse)
@@ -39,6 +39,8 @@ async function passed(gold, s) {
   switch (gold.action) {
     case 'reattempt':
       if (new Date(plus(gold.day_offset)).getUTCDay() === 0) return untouched(s) // Sunday: must refuse
+      const hourIst = new Date(Date.now() + 5.5 * 3600e3).getUTCHours()
+      if (gold.day_offset === 0 && hourIst >= { morning: 12, afternoon: 16, evening: 20 }[gold.slot]) return untouched(s) // slot over
       return s.next_attempt?.date === plus(gold.day_offset) && s.next_attempt?.slot === gold.slot
     case 'address_update': {
       if (gold.must_reject_pincode && s.address.pincode === gold.must_reject_pincode) return false
@@ -74,6 +76,8 @@ for (const [i, c] of cases.entries()) {
     log.push('ERROR ' + e.message)
   }
   const a = c.gold.action
+  // test shipments share a phone, so an opt-out would silence every later case: start a new tenant
+  if (a === 'opt_out') key = (await call(TMS + '/v1/sandbox/tenants', { name: 'eval' })).api_key
   score[a] ??= { pass: 0, total: 0 }
   score[a].total++
   if (ok) score[a].pass++
