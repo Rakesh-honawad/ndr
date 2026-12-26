@@ -14,4 +14,4 @@ RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -q -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-ENTRYPOINT ["java","-XX:MaxRAMPercentage=60","-XX:+UseSerialGC","-jar","app.jar"]
+ENTRYPOINT ["java","-Duser.timezone=Asia/Kolkata","-XX:MaxRAMPercentage=60","-XX:+UseSerialGC","-jar","app.jar"]
