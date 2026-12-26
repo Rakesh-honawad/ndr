@@ -36,4 +36,13 @@ class SafetyRulesTest {
         assertNull(Rules.request("cancel nahi karna"));
         assertNull(Rules.request("mujhe cancel nahi chahiye"));
     }
+
+    @Test
+    void smallTalkAndAbuse() {
+        assertTrue(Rules.isGreeting("Hi!"));
+        assertFalse(Rules.isGreeting("hi, tomorrow evening"));
+        assertTrue(Rules.isThanks("ok thanks"));
+        assertTrue(Rules.isAbuse("You people are useless idiots, stop wasting my time"));
+        assertFalse(Rules.isAbuse("order from Bewakoof, tomorrow"));
+    }
 }

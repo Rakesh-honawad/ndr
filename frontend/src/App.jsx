@@ -100,8 +100,10 @@ function Login({ onLogin }) {
 function Ops() {
   const [key, setKey] = useState('')
   const [filter, setFilter] = useState('')
+  const [reason, setReason] = useState('')
+  const [q, setQ] = useState('')
   const [sel, setSel] = useState(null)
-  const list = usePoll(() => key ? api('/ops/conversations?state=' + filter, null, key) : Promise.resolve([]), [key, filter])
+  const list = usePoll(() => key ? api('/ops/conversations?' + new URLSearchParams({ state: filter, reason, q }), null, key) : Promise.resolve([]), [key, filter, reason, q])
   const m = usePoll(() => key ? api('/ops/metrics', null, key) : Promise.resolve(null), [key])
   const d = usePoll(() => sel ? api('/ops/conversations/' + sel.id, null, key) : Promise.resolve(null), [sel?.id])
   const ships = usePoll(() => key ? api('/chat/shipments', null, key) : Promise.resolve([]), [key])
@@ -117,17 +119,23 @@ function Ops() {
         </select>
       </header>
       <div className="cards">
-        {m && [['Contacted', m.contacted], ['Resolved', m.resolved], ['Rescued', m.rescued_pct + '%'], ['Avg time to resolve', m.avg_minutes + ' min']]
+        {m && [['Contacted', m.contacted], ['Replied', m.replied], ['Confirmed', m.confirmed], ['Rebooked or prepaid', `${m.booked} (${m.rescued_pct}%)`],
+          ['Waiting for desk', m.waiting], ['Opted out', m.opted_out], ['Avg time to rebook', m.avg_minutes + ' min']]
           .map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}
       </div>
       <main>
         <aside>
+          <input value={q} placeholder="Search AWB" onChange={e => setQ(e.target.value)} />
+          <select value={reason} onChange={e => setReason(e.target.value)}>
+            {['', 'CUSTOMER_NOT_REACHABLE', 'ADDRESS_ISSUE', 'COD_NOT_READY', 'CUSTOMER_REFUSED', 'FUTURE_DELIVERY_REQUESTED']
+              .map(r => <option key={r} value={r}>{r ? r.replaceAll('_', ' ').toLowerCase() : 'All reasons'}</option>)}
+          </select>
           <select value={filter} onChange={e => setFilter(e.target.value)}>
             {['', 'HUMAN', 'COLLECTING', 'CONFIRMING', 'RESOLVED', 'CLOSED', 'OPTED_OUT'].map(s => <option key={s} value={s}>{s || 'All conversations'}</option>)}
           </select>
           {(list || []).map(c => (
             <button key={c.id} className={'item' + (c.id === sel?.id ? ' on' : '')} onClick={() => setSel(c)}>
-              <span>{c.awb}</span><em className={'tag ' + c.state}>{c.state}</em>
+              <span>{c.awb}<small>{c.brand} · ₹{c.cod} · attempt {c.attempt}</small></span><em className={'tag ' + c.state}>{c.state}</em>
             </button>
           ))}
         </aside>
@@ -136,12 +144,23 @@ function Ops() {
             <div className="bar"><b>{current.awb}</b>
               <button disabled={current.state === 'HUMAN' || current.state === 'OPTED_OUT'}
                 onClick={() => api(`/ops/conversations/${sel.id}/takeover`, {}, key)}>Take over</button>
+              <button disabled={current.state !== 'HUMAN'}
+                onClick={() => api(`/ops/conversations/${sel.id}/resume`, {}, key)}>Return to agent</button>
             </div>
             <Thread list={d?.messages} mine={['agent', 'human']} />
             <Composer disabled={current.state !== 'HUMAN'} hint={current.state === 'HUMAN' ? 'Reply to customer' : 'Take over to reply'}
               onSend={text => api(`/ops/conversations/${sel.id}/reply`, { text }, key)} />
           </section>
-          <ol>{(d?.timeline || []).map(t => <li key={t.id}><small>{new Date(t.created_at).toLocaleTimeString()}</small>{t.event}</li>)}</ol>
+          <ol>
+            {(d?.writes || []).map(w => (
+              <li key={w.key} className="receipt">
+                <b>{w.action}: {w.status}</b>
+                <small>{w.payload}</small>
+                <small>Idempotency key {w.key}</small>
+              </li>
+            ))}
+            {(d?.timeline || []).map(t => <li key={t.id}><small>{new Date(t.created_at).toLocaleTimeString()}</small>{t.event}</li>)}
+          </ol>
         </>}
       </main>
     </div>

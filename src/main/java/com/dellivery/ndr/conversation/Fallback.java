@@ -4,6 +4,18 @@ public final class Fallback {
     private Fallback() {}
 
     public static String get(String key, String lang) {
+        if (key.equals("GREETING")) return switch (lang) {
+            case "hi" -> "नमस्ते! आपके पार्सल के लिए क्या करें: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या वापसी?";
+            case "hinglish" -> "Namaste! Aapke parcel ke liye kya karein: naya din aur time, naya address, online payment, ya wapas?";
+            case "ta" -> "வணக்கம்! உங்கள் பார்சலுக்கு என்ன செய்யலாம்: புதிய நாள் மற்றும் நேரம், புதிய முகவரி, ஆன்லைன் கட்டணம், அல்லது திருப்பி அனுப்புவது?";
+            default -> "Hello! What should we do with your parcel: a new day and time, a new address, pay online, or return it?";
+        };
+        if (key.equals("ALL_SET")) return switch (lang) {
+            case "hi" -> "आपका अनुरोध दर्ज हो चुका है। धन्यवाद।";
+            case "hinglish" -> "Aapki request ho chuki hai. Dhanyavaad.";
+            case "ta" -> "உங்கள் கோரிக்கை பதிவாகிவிட்டது. நன்றி.";
+            default -> "Your request is already recorded. Thank you.";
+        };
         if (key.equals("DECLINED")) return switch (lang) {
             case "hi" -> "ठीक है, कुछ नहीं बदला गया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?";
             case "hinglish" -> "Theek hai, kuch nahi badla. Aap kya chahte hain: naya din aur time, naya address, online payment, ya parcel wapas?";

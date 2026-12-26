@@ -26,7 +26,7 @@ public class NdrPoller {
 
     @Scheduled(fixedDelay = 4000)
     public void poll() throws InterruptedException {
-        if (tms == null) return;
+        if (tms == null || tms.spare() <= 12) return; // keep calls free for customers
         String body = tms.get("/v1/ndr?status=open&per_page=50&page=" + page);
         if (body == null) return; // same page next time
         JsonNode root = json.readTree(body);

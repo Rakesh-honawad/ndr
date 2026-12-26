@@ -24,6 +24,18 @@ public final class Rules {
                 || text.matches("(?s).*(\u0BAE\u0BC6\u0B9A\u0BC7\u0B9C\u0BCD|\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BBF) (\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BBE\u0BA4|\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BBE\u0BA4|\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD).*");
     }
 
+    public static boolean isAbuse(String text) {
+        return norm(text).matches(".* (idiot|idiots|useless|stupid|shut up|bakwas|chutiya|madarchod|bhenchod|\u092C\u0915\u0935\u093E\u0938) .*");
+    }
+
+    public static boolean isGreeting(String text) {
+        return norm(text).matches(" (hi|hii+|hello|hey|namaste|namaskar|vanakkam|good (morning|afternoon|evening)|\u0928\u092E\u0938\u094D\u0924\u0947|\u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD) ");
+    }
+
+    public static boolean isThanks(String text) {
+        return norm(text).matches(" (ok |okay )?(thanks|thank you|thankyou|thx|shukriya|dhanyavaad|dhanyavad|nandri|\u0927\u0928\u094D\u092F\u0935\u093E\u0926|\u0BA8\u0BA9\u0BCD\u0BB1\u0BBF) ");
+    }
+
     private static final Set<String> NO = Set.of("no", "nope", "nahi", "nahin", "\u0928\u0939\u0940\u0902", "\u0B87\u0BB2\u0BCD\u0BB2\u0BC8", "\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD");
 
     /** A bare refusal of the pending proposal; "no, evening" is not one. */

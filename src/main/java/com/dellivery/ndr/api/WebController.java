@@ -46,23 +46,38 @@ public class WebController {
     }
 
     @GetMapping("/ops/conversations")
-    public Object list(@RequestHeader("X-Ops-Key") String key, @RequestParam(defaultValue = "") String state) {
+    public Object list(@RequestHeader("X-Ops-Key") String key, @RequestParam(defaultValue = "") String state,
+            @RequestParam(defaultValue = "") String reason, @RequestParam(defaultValue = "") String q) {
         check(key);
-        return jdbc.sql("select id, awb, state, language from conversations where ? = '' or state = ? order by (state = 'HUMAN') desc, awb limit 200")
-            .params(state, state).query().listOfRows();
+        // triage: cases waiting for a person first, then the most money at risk
+        return jdbc.sql("""
+            select c.id, c.awb, c.state, c.language, e.payload->>'reason_code' as reason, e.payload->>'brand' as brand,
+              e.payload->>'cod_amount' as cod, e.payload->>'attempt_no' as attempt
+            from conversations c left join ndr_events e on e.ndr_id = c.ndr_id
+            where (? = '' or c.state = ?) and (? = '' or e.payload->>'reason_code' = ?) and (? = '' or c.awb ilike '%' || ? || '%')
+            order by (c.state = 'HUMAN') desc, coalesce((e.payload->>'attempt_no')::int, 0) desc,
+              coalesce((e.payload->>'cod_amount')::numeric, 0) desc, c.awb limit 200
+            """).params(state, state, reason, reason, q, q).query().listOfRows();
     }
 
     @GetMapping("/ops/conversations/{id}")
     public Object detail(@RequestHeader("X-Ops-Key") String key, @PathVariable UUID id) {
         check(key);
         return Map.of("messages", messages(id), "timeline",
-            jdbc.sql("select id, event, created_at from timeline where conversation_id = ? order by id").param(id).query().listOfRows());
+            jdbc.sql("select id, event, created_at from timeline where conversation_id = ? order by id").param(id).query().listOfRows(),
+            "writes", jdbc.sql("select idempotency_key as key, action, status, attempts, payload::text as payload from outbox where conversation_id = ? order by created_at").param(id).query().listOfRows());
     }
 
     @PostMapping("/ops/conversations/{id}/takeover")
     public void takeover(@RequestHeader("X-Ops-Key") String key, @PathVariable UUID id) {
         check(key);
         service.takeover(id);
+    }
+
+    @PostMapping("/ops/conversations/{id}/resume")
+    public void resume(@RequestHeader("X-Ops-Key") String key, @PathVariable UUID id) {
+        check(key);
+        service.resume(id);
     }
 
     @PostMapping("/ops/conversations/{id}/reply")
@@ -77,13 +92,17 @@ public class WebController {
     public Object metrics(@RequestHeader("X-Ops-Key") String key) {
         check(key);
         return jdbc.sql("""
-            with fixed as (select conversation_id, min(created_at) as at from outbox
-              where status = 'done' and action in ('reattempt', 'address', 'payment-mode') group by conversation_id)
+            with booked as (select conversation_id, min(created_at) as at from outbox
+              where status = 'done' and action in ('reattempt', 'payment-mode') group by conversation_id)
             select count(*) as contacted,
-              count(*) filter (where c.state = 'RESOLVED') as resolved,
-              coalesce(round(100.0 * count(f.conversation_id) / nullif(count(*), 0), 1), 0) as rescued_pct,
-              coalesce(round(avg(extract(epoch from f.at - (select min(created_at) from messages m where m.conversation_id = c.id))) / 60, 1), 0) as avg_minutes
-            from conversations c left join fixed f on f.conversation_id = c.id
+              count(*) filter (where exists (select 1 from messages m where m.conversation_id = c.id and m.sender = 'customer')) as replied,
+              count(*) filter (where exists (select 1 from outbox o where o.conversation_id = c.id)) as confirmed,
+              count(b.conversation_id) as booked,
+              count(*) filter (where c.state = 'HUMAN') as waiting,
+              count(*) filter (where c.state = 'OPTED_OUT') as opted_out,
+              coalesce(round(100.0 * count(b.conversation_id) / nullif(count(*), 0), 1), 0) as rescued_pct,
+              coalesce(round(avg(extract(epoch from b.at - (select min(created_at) from messages m where m.conversation_id = c.id))) / 60, 1), 0) as avg_minutes
+            from conversations c left join booked b on b.conversation_id = c.id
             """).query().singleRow();
     }
 

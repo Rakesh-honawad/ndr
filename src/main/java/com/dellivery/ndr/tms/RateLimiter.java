@@ -15,6 +15,18 @@ public class RateLimiter {
         this.windowMs = windowMs;
     }
 
+    /** Calls still free in the current window. */
+    public int spare() {
+        lock.lock();
+        try {
+            long now = System.nanoTime() / 1_000_000;
+            while (!calls.isEmpty() && now - calls.peekFirst() >= windowMs) calls.pollFirst();
+            return limit - calls.size();
+        } finally {
+            lock.unlock();
+        }
+    }
+
     public void acquire() throws InterruptedException {
         while (true) {
             long wait;

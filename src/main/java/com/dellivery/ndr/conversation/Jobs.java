@@ -34,7 +34,7 @@ public class Jobs {
     /** Start chats for new failures only, skipping phones that opted out. */
     @Scheduled(fixedDelay = 10_000)
     public void autoStart() {
-        if (tmsKey.isBlank()) return;
+        if (tmsKey.isBlank() || TmsClients.of(url, tmsKey).spare() <= 10) return;
         var awbs = jdbc.sql("""
                 select e.awb from ndr_events e
                 where e.own and cast(e.payload->>'attempted_at' as timestamptz) > now() - interval '2 hours'
@@ -104,7 +104,20 @@ public class Jobs {
             jdbc.sql("update outbox set status = ?, attempts = attempts + 1 where idempotency_key = ?")
                 .params(status, r.get("idempotency_key")).update();
             event((UUID) r.get("id"), "resend " + action + " " + result.status());
+            if (status.equals("done")) confirmLate((UUID) r.get("id"));
         }
+    }
+
+    /** A delayed write landed: tell the customer, unless a person has taken the case. */
+    private void confirmLate(UUID id) {
+        var rows = jdbc.sql("""
+                update conversations set state = 'RESOLVED' where id = ? and state = 'HUMAN'
+                  and not exists (select 1 from timeline t where t.conversation_id = conversations.id and t.event = 'human takeover')
+                returning language
+                """).param(id).query().listOfRows();
+        if (rows.isEmpty()) return;
+        jdbc.sql("insert into messages (conversation_id, sender, body) values (?, 'agent', ?)")
+            .params(id, Fallback.get("ALL_SET", String.valueOf(rows.get(0).get("language")))).update();
     }
 
     private Predicate<String> applied(String action, JsonNode p) {

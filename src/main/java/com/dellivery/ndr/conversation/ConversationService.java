@@ -34,6 +34,13 @@ public class ConversationService {
     }
 
     public Map<String, Object> start(Map<String, String> in) throws Exception {
+        // auto-start and a customer opening the link must not both greet
+        synchronized (locks.computeIfAbsent(UUID.nameUUIDFromBytes(String.valueOf(in.get("awb")).getBytes(StandardCharsets.UTF_8)), k -> new Object())) {
+            return open(in);
+        }
+    }
+
+    private Map<String, Object> open(Map<String, String> in) throws Exception {
         String awb = in.get("awb"), key = in.get("tms_api_key");
         String body = TmsClients.of(url, key).get("/v1/ndr?awb=" + awb);
         if (body == null) throw new IllegalStateException("TMS unavailable");
@@ -88,6 +95,10 @@ public class ConversationService {
 
         JsonNode p = json.readTree(c.get("pending") == null ? "{}" : (String) c.get("pending"));
         boolean askedAddress = p.path("action").asString("").equals("address");
+        boolean actionable = Rules.request(text) != null || Rules.slot(text) != null || Rules.dayOffset(text) != null;
+        if (Rules.isAbuse(text) && !actionable) { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
+        if (state.equals("RESOLVED") && (Rules.isYes(text) || Rules.isThanks(text))) return Fallback.get("ALL_SET", lang);
+        if (Rules.isGreeting(text)) return Fallback.get("GREETING", lang);
         if (state.equals("CONFIRMING") && Rules.isYes(text)) return execute(id, c, n, p, lang);
         if (state.equals("CONFIRMING") && Rules.isNo(text)) {
             ask(id, "COLLECTING", Map.of());
@@ -175,6 +186,14 @@ public class ConversationService {
                         "pincode", p.path("pincode").asString(""), "unclear", "1"));
                 return Fallback.get("MENU", lang);
             }
+        }
+    }
+
+    /** Gives a taken-over or handed-off conversation back to the agent. */
+    public void resume(UUID id) {
+        synchronized (locks.computeIfAbsent(id, k -> new Object())) {
+            jdbc.sql("update conversations set state = 'COLLECTING', pending = null where id = ? and state = 'HUMAN'").param(id).update();
+            jdbc.sql("insert into timeline (conversation_id, event) values (?, 'returned to agent')").param(id).update();
         }
     }
 

@@ -53,6 +53,9 @@ public class TmsClient {
         return new Result(Status.UNKNOWN, null);
     }
 
+    /** Background jobs check this so they never use up the budget customers need. */
+    public int spare() { return limiter.spare(); }
+
     /** Body of a successful GET, or null. */
     public String get(String path) throws InterruptedException {
         HttpResponse<String> r = send(builder(path).GET().build());
