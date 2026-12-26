@@ -55,4 +55,10 @@ class SafetyRulesTest {
         assertTrue(Rules.isStop("stop msging me"));
         assertTrue(Rules.isYes("correct"));
     }
+
+    @Test
+    void questionIsNotAnAddress() {
+        assertNotNull(PiiGuard.safe("आपके पास मेरा ऑर्डर है?", null));
+        assertNull(PiiGuard.safe("मंदिर के पास", null));
+    }
 }

@@ -111,7 +111,10 @@ public class ConversationService {
         }
         if (askedAddress && Rules.isYes(text)) return Texts.get("ASK_ADDR", lang);
 
-        if (com.dellivery.ndr.llm.PiiGuard.safe(text, null) == null) return address(id, c, p, text, lang);
+        // "evening, at the office tower" is a time, not an address: with no number and no address asked for, read it as a time
+        boolean onlyTiming = !askedAddress && !text.matches("(?s).*\\p{Nd}{3}.*")
+                && (Rules.dayOffset(text) != null || Rules.slot(text) != null);
+        if (!onlyTiming && com.dellivery.ndr.llm.PiiGuard.safe(text, null) == null) return address(id, c, p, text, lang);
         if (text.matches("(?s).*(?<!\\d)\\d{5}(?!\\d).*")) return Texts.get("BAD_PIN", lang);
 
         // true while an address-problem order has no corrected address yet
@@ -266,7 +269,9 @@ public class ConversationService {
                 "landmark", landmark, "pincode", a.pincode()));
         if (a.pincode().isEmpty() || line1.isEmpty()) {
             ask(id, "COLLECTING", next);
-            return Texts.get(a.pincode().isEmpty() ? "BAD_PIN" : "ASK_ADDR", lang);
+            if (!a.pincode().isEmpty()) return Texts.get("ASK_ADDR", lang);
+            // only call a pincode wrong if the customer actually typed one
+            return text.matches("(?s).*\\p{Nd}{5,}.*") ? Texts.get("BAD_PIN", lang) : Fallback.get("NEED_PIN", lang);
         }
         var tms = TmsClients.of(url, crypt(Cipher.DECRYPT_MODE, (String) c.get("tenant_key_enc")));
         String pin = tms.get("/v1/pincodes/" + a.pincode());

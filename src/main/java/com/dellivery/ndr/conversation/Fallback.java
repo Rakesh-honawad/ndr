@@ -16,6 +16,12 @@ public final class Fallback {
             case "ta" -> "உங்கள் கோரிக்கை பதிவாகிவிட்டது. நன்றி.";
             default -> "Your request is already recorded. Thank you.";
         };
+        if (key.equals("NEED_PIN")) return switch (lang) {
+            case "hi" -> "कृपया पूरा पता 6 अंकों के पिनकोड के साथ भेजें।";
+            case "hinglish" -> "Poora address 6 digit pincode ke saath bhejein.";
+            case "ta" -> "முழு முகவரியை 6 இலக்க பின்கோடுடன் அனுப்புங்கள்.";
+            default -> "Please send the full address with its 6-digit pincode.";
+        };
         if (key.equals("DECLINED")) return switch (lang) {
             case "hi" -> "ठीक है, कुछ नहीं बदला गया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?";
             case "hinglish" -> "Theek hai, kuch nahi badla. Aap kya chahte hain: naya din aur time, naya address, online payment, ya parcel wapas?";
