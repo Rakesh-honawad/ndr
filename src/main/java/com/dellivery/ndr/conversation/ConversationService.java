@@ -76,7 +76,7 @@ public class ConversationService {
     }
 
        private String handle(UUID id, String text) throws Exception {
-        var c = jdbc.sql("select awb, tenant_key_enc, state, pending::text as pending, decision_no, language from conversations where id = ?")
+        var c = jdbc.sql("select id, awb, tenant_key_enc, state, pending::text as pending, decision_no, language from conversations where id = ?")
             .param(id).query().singleRow();
         String state = (String) c.get("state");
         if (state.equals("OPTED_OUT")) return null;
@@ -125,12 +125,70 @@ public class ConversationService {
         if (offset == null) offset = Rules.dateOffset(text, LocalDate.now(ZoneId.of("Asia/Kolkata")));
         String newSlot = Rules.slot(text);
         if (offset != null || newSlot != null) {
+            String day = offset == null ? null : LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(offset).toString();
+            return book(id, p, day, newSlot, addressOpen, askedAddress, lang);
+        }
+
+                // A question about money is answered, never treated as a payment change.
+        if (Rules.request(text) == null && text.matches("(?isu).*(how much|amount|price|kitna|kitne|\u0915\u093F\u0924\u0928|\u0B8E\u0BB5\u0BCD\u0BB5\u0BB3\u0BB5\u0BC1).*")) {
+            String reply = answer(c, text, lang);
+            return reply != null ? reply : Fallback.get("MENU", lang);
+        }
+        String asked = Rules.request(text);
+        if ("prepaid".equals(asked)) { return confirm(id, brand, "prepaid", "CONFIRM_PREPAID", lang); }
+        if ("rto".equals(asked)) { return confirm(id, brand, "rto", "CONFIRM_RTO", lang); }
+
+        // Possible address text stays on our server: never pass it to the model.
+        boolean digit = text.matches("(?s).*\\p{Nd}.*");
+        boolean street = text.matches("(?isu).*\\b(rd|st|main|phase|gali|mohalla|village|enclave|marg)\\b.*");
+        if ((digit && (addressOpen || askedAddress || street)) || (askedAddress && text.contains(","))) {
+            if (!askedAddress) ask(id, "COLLECTING", Map.of("action", "address"));
+            return Texts.get("ASK_ADDR", lang);
+        }
+
+        String key = System.getenv("GEMINI_API_KEY");
+        var reading = new com.dellivery.ndr.llm.GeminiExtractor.Reading(com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR, null, null, null);
+        if (key != null && !key.isBlank()) {
+            reading = new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").read(text,
+                    jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null),
+                    LocalDate.now(ZoneId.of("Asia/Kolkata")));
+            if (reading.sent() != null) aiLog(id, reading.sent(), reading.intent() + " " + reading.date() + " " + reading.slot());
+        }
+        var intent = reading.intent();
+        switch (intent) {
+            case REATTEMPT -> {
+                if (reading.date() != null || reading.slot() != null)
+                    return book(id, p, reading.date(), reading.slot(), addressOpen, askedAddress, lang);
+                ask(id, "COLLECTING", Map.of("action", "reattempt"));
+                return Replies.get("ASK_DAY", lang);
+            }
+            case PREPAID -> { return confirm(id, brand, "prepaid", "CONFIRM_PREPAID", lang); }
+            case REFUSE -> { return confirm(id, brand, "rto", "CONFIRM_RTO", lang); }
+            case ADDRESS -> { ask(id, "COLLECTING", Map.of("action", "address")); return Texts.get("ASK_ADDR", lang); }
+            case ABUSE -> { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
+            case DISCOUNT -> { ask(id, "COLLECTING", Map.of()); return Texts.get("NO_PROMISE", lang); }
+            default -> {
+                String answer = answer(c, text, lang);
+                if (answer != null) return answer;
+                if (p.has("unclear")) { state(id, "HUMAN", null); return Fallback.get("HANDOFF", lang); }
+                ask(id, state, Map.of("action", p.path("action").asString(""), "date", p.path("date").asString(""),
+                        "slot", p.path("slot").asString(""), "line1", p.path("line1").asString(""),
+                        "landmark", p.path("landmark").asString(""), "city", p.path("city").asString(""),
+                        "pincode", p.path("pincode").asString(""), "unclear", "1"));
+                return Fallback.get("MENU", lang);
+            }
+        }
+    }
+
+    /** The only path to a re-attempt proposal, whether rules or the model read the reply. */
+    private String book(UUID id, JsonNode p, String newDate, String newSlot, boolean addressOpen, boolean askedAddress,
+            String lang) throws Exception {
             if (addressOpen) {
                 if (!askedAddress) ask(id, "COLLECTING", Map.of("action", "address"));
                 return Texts.get("ASK_ADDR", lang);
             }
             LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
-            String date = offset != null ? today.plusDays(offset).toString() : p.path("date").asString("");
+            String date = newDate != null ? newDate : p.path("date").asString("");
             String slot = newSlot != null ? newSlot : p.path("slot").asString("");
             if (!date.isEmpty() && !Rules.validDate(LocalDate.parse(date), today)) {
                 ask(id, "COLLECTING", Map.of("slot", slot));
@@ -152,46 +210,10 @@ public class ConversationService {
             }
             ask(id, "CONFIRMING", next);
             return Replies.get("CONFIRM", lang, date, slot);
-        }
+    }
 
-                // A question about money is answered, never treated as a payment change.
-        if (Rules.request(text) == null && text.matches("(?isu).*(how much|amount|price|kitna|kitne|\u0915\u093F\u0924\u0928|\u0B8E\u0BB5\u0BCD\u0BB5\u0BB3\u0BB5\u0BC1).*")) {
-            String reply = answer(c, text, lang);
-            return reply != null ? reply : Fallback.get("MENU", lang);
-        }
-        String asked = Rules.request(text);
-        if ("prepaid".equals(asked)) { return confirm(id, brand, "prepaid", "CONFIRM_PREPAID", lang); }
-        if ("rto".equals(asked)) { return confirm(id, brand, "rto", "CONFIRM_RTO", lang); }
-
-        // Possible address text stays on our server: never pass it to the model.
-        boolean digit = text.matches("(?s).*\\p{Nd}.*");
-        boolean street = text.matches("(?isu).*\\b(rd|st|main|phase|gali|mohalla|village|enclave|marg)\\b.*");
-        if ((digit && (addressOpen || askedAddress || street)) || (askedAddress && text.contains(","))) {
-            if (!askedAddress) ask(id, "COLLECTING", Map.of("action", "address"));
-            return Texts.get("ASK_ADDR", lang);
-        }
-
-        String key = System.getenv("GEMINI_API_KEY");
-        var intent = key == null || key.isBlank() ? com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR
-                : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null));
-        switch (intent) {
-            case REATTEMPT -> { ask(id, "COLLECTING", Map.of("action", "reattempt")); return Replies.get("ASK_DAY", lang); }
-            case PREPAID -> { return confirm(id, brand, "prepaid", "CONFIRM_PREPAID", lang); }
-            case REFUSE -> { return confirm(id, brand, "rto", "CONFIRM_RTO", lang); }
-            case ADDRESS -> { ask(id, "COLLECTING", Map.of("action", "address")); return Texts.get("ASK_ADDR", lang); }
-            case ABUSE -> { state(id, "CLOSED", null); return Texts.get("CLOSE", lang); }
-            case DISCOUNT -> { ask(id, "COLLECTING", Map.of()); return Texts.get("NO_PROMISE", lang); }
-            default -> {
-                String answer = answer(c, text, lang);
-                if (answer != null) return answer;
-                if (p.has("unclear")) { state(id, "HUMAN", null); return Fallback.get("HANDOFF", lang); }
-                ask(id, state, Map.of("action", p.path("action").asString(""), "date", p.path("date").asString(""),
-                        "slot", p.path("slot").asString(""), "line1", p.path("line1").asString(""),
-                        "landmark", p.path("landmark").asString(""), "city", p.path("city").asString(""),
-                        "pincode", p.path("pincode").asString(""), "unclear", "1"));
-                return Fallback.get("MENU", lang);
-            }
-        }
+    private void aiLog(UUID id, String sent, String result) {
+        jdbc.sql("insert into ai_log (conversation_id, sent, result) values (?, ?, ?)").params(id, sent, result).update();
     }
 
     private String brandOf(String awb) {
@@ -312,7 +334,9 @@ public class ConversationService {
                     + " next_attempt=" + s.path("next_attempt").toString();
         }
         String language = switch (lang) { case "hi" -> "Hindi"; case "ta" -> "Tamil"; case "hinglish" -> "Hinglish"; default -> "English"; };
-        return new com.dellivery.ndr.llm.Answerer().reply(key, safe, facts, language);
+        String reply = new com.dellivery.ndr.llm.Answerer().reply(key, safe, facts, language);
+        aiLog((UUID) c.get("id"), safe, reply == null ? "no safe answer" : "answered");
+        return reply;
     }
 
     private void ask(UUID id, String state, Map<String, String> pending) {

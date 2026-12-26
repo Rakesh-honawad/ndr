@@ -12,7 +12,7 @@ flowchart LR
   Service --> Outbox --> Client[TmsClient 30/min] --> TMS
   Desk[Ops desk] --> DB
 ```
-The model labels unclear messages and answers order questions. It never writes to the TMS: code does, after the customer confirms.
+When rules cannot read a reply, the model proposes the intent, day and slot; code validates them and asks the customer to confirm. It also answers order questions. It never writes to the TMS. The desk shows the masked text the model received.
 
 ## Run locally
 Needs Java 21, Node 22 and Docker.

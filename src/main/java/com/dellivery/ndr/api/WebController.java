@@ -70,6 +70,7 @@ public class WebController {
         check(key);
         return Map.of("messages", messages(id), "timeline",
             jdbc.sql("select id, event, created_at from timeline where conversation_id = ? order by id").param(id).query().listOfRows(),
+            "ai", jdbc.sql("select id, sent, result from ai_log where conversation_id = ? order by id").param(id).query().listOfRows(),
             "writes", jdbc.sql("select idempotency_key as key, action, status, attempts, payload::text as payload from outbox where conversation_id = ? order by created_at").param(id).query().listOfRows());
     }
 

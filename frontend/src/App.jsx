@@ -153,6 +153,13 @@ function Ops() {
               onSend={text => api(`/ops/conversations/${sel.id}/reply`, { text }, key)} />
           </section>
           <ol>
+            {(d?.ai || []).map(a => (
+              <li key={'ai' + a.id} className="receipt">
+                <b>What the AI received</b>
+                <small>{a.sent}</small>
+                <small>It proposed: {a.result.replaceAll(' null', '')}</small>
+              </li>
+            ))}
             {(d?.writes || []).map(w => (
               <li key={w.key} className="receipt">
                 <b>{w.action}: {w.status}</b>

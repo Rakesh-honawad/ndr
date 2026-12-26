@@ -13,6 +13,13 @@ class GeminiExtractorTest {
     }
 
     @Test
+    void badModelOutputIsDropped() {
+        var r = new GeminiExtractor("k", "m").parse("{\"intent\":\"REATTEMPT\",\"date\":\"soon\",\"slot\":\"night\"}", "x");
+        assertNull(r.date());
+        assertNull(r.slot());
+    }
+
+    @Test
     @EnabledIfEnvironmentVariable(named = "GEMINI_API_KEY", matches = ".+")
     void liveCall() {
         var gemini = new GeminiExtractor(System.getenv("GEMINI_API_KEY"), "gemini-3.5-flash-lite");
