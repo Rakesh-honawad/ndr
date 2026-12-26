@@ -33,3 +33,7 @@ build/
 .vscode/
 
 eval-failures.txt
+
+eval/pack/
+
+*.log

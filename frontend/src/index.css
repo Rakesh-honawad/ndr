@@ -1,10 +1,28 @@
-body{margin:0;font-family:system-ui;background:#f0f2f5;color:#111}
-nav{background:#075e54;padding:12px;display:flex;gap:20px} nav a{color:#fff}
-.phone{max-width:420px;margin:16px auto;background:#efeae2;padding:12px;border-radius:12px}
-.msgs{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px 0}
-.b{background:#fff;padding:8px 12px;border-radius:8px;max-width:80%;align-self:flex-start}
-.b.customer{background:#d9fdd3;align-self:flex-end}.b.human{background:#fff3c4}
-.row{display:flex;gap:6px} input{flex:1;padding:8px} button,select{padding:8px}
-.cards{display:flex;gap:12px;padding:12px}.cards div{background:#fff;padding:12px;flex:1;border-radius:8px}.cards b{display:block;font-size:24px}
-.ops{display:grid;grid-template-columns:300px 1fr;gap:12px;padding:0 12px}
-.item{background:#fff;padding:8px;margin-top:4px;display:flex;justify-content:space-between;cursor:pointer}.item.on{background:#d9fdd3}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;background:#eef1f4;color:#111b21}
+button,input,select{font:inherit;padding:9px 12px;border:1px solid #d5dbe0;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+.phone{max-width:440px;height:100dvh;margin:auto;display:flex;flex-direction:column;background:#efeae2}
+.phone header{display:flex;gap:10px;align-items:center;background:#075e54;color:#fff;padding:12px}
+.avatar{width:38px;height:38px;border-radius:50%;background:#25d366;display:grid;place-items:center;font-weight:700}
+header small{display:block;opacity:.8}
+.thread{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:12px}
+.bubble{max-width:82%;padding:8px 12px;border-radius:10px;white-space:pre-wrap;box-shadow:0 1px 1px #0002}
+.bubble.in{background:#fff;align-self:flex-start}.bubble.out{background:#d9fdd3;align-self:flex-end}.muted{color:#777}
+.composer{display:flex;gap:8px;padding:10px;background:#f0f2f5}.composer input{flex:1;min-width:0}
+.composer button,.login button{background:#075e54;color:#fff;border:0}
+.login{width:300px;margin:18vh auto;display:flex;flex-direction:column;gap:10px;background:#fff;padding:24px;border-radius:12px}
+.desk{height:100dvh;display:flex;flex-direction:column}
+.desk>header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#0b2a3a;color:#fff}
+.desk>header select{color:#111}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:12px}
+.cards div{background:#fff;border-radius:10px;padding:12px}.cards b{display:block;font-size:24px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:290px 1fr 260px;gap:12px;padding:0 12px 12px}
+aside,section,ol{background:#fff;border-radius:10px;overflow:auto;margin:0}
+aside{display:flex;flex-direction:column;gap:4px;padding:8px}
+.item{display:flex;justify-content:space-between;border:0;flex-shrink:0}.item.on{background:#e7f3ff}
+.tag{font-style:normal;font-size:11px;padding:2px 8px;border-radius:9px;background:#eee}
+.tag.HUMAN{background:#ffe2b8}.tag.RESOLVED{background:#c9f2d0}.tag.OPTED_OUT,.tag.CLOSED{background:#f6d0d0}
+section{display:flex;flex-direction:column;overflow:hidden;background:#efeae2}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff}
+ol{list-style:none;padding:12px}li{padding:6px 0;border-bottom:1px solid #eee}li small{display:block;color:#777}
+.empty{grid-column:2/4;text-align:center;color:#777;padding:40px}

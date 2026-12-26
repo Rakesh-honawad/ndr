@@ -1,17 +1,17 @@
-FROM node:22 AS web
+FROM node:22-alpine AS web
 WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
-COPY frontend ./
+COPY frontend/ ./
 RUN npm run build
 
-FROM maven:3-eclipse-temurin-21 AS build
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
-COPY pom.xml .
-COPY src ./src
+COPY . .
 COPY --from=web /web/dist ./src/main/resources/static
-RUN mvn -q -DskipTests package
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -q -DskipTests package
 
 FROM eclipse-temurin:21-jre
-COPY --from=build /app/target/*.jar /app.jar
-CMD ["sh", "-c", "java -Duser.timezone=UTC -Dserver.port=${PORT:-8080} -jar /app.jar"]
+WORKDIR /app
+COPY --from=build /app/target/*.jar app.jar
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=60","-XX:+UseSerialGC","-jar","app.jar"]
