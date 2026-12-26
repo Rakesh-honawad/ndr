@@ -25,7 +25,8 @@ public class WebController {
     }
 
     @GetMapping("/chat/shipments")
-    public Object shipments() {
+    public Object shipments(@RequestHeader("X-Ops-Key") String key) {
+        check(key);
         return jdbc.sql("select awb, payload->>'reason_code' as reason from ndr_events where own order by seen_at desc limit 20").query().listOfRows();
     }
 
@@ -61,8 +62,7 @@ public class WebController {
     @PostMapping("/ops/conversations/{id}/takeover")
     public void takeover(@RequestHeader("X-Ops-Key") String key, @PathVariable UUID id) {
         check(key);
-        jdbc.sql("update conversations set state = 'HUMAN' where id = ? and state <> 'OPTED_OUT'").param(id).update();
-        jdbc.sql("insert into timeline (conversation_id, event) values (?, 'human takeover')").param(id).update();
+        service.takeover(id);
     }
 
     @PostMapping("/ops/conversations/{id}/reply")

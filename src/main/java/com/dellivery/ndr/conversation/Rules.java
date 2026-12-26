@@ -17,7 +17,36 @@ public final class Rules {
 
     public static boolean isStop(String text) {
         String t = norm(text.replace('\u2019', '\''));
-        return t.equals(" stop ") || t.matches(".* (stop (bhejna|messaging|sending)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)|(message|msg) (mat|na) (karo|karna|bhejo|bhejna)) .*");
+        return t.matches(" (please |pls |plz )?(stop|unsubscribe|band karo|stop it|stop all|stop please|stop pls) ")
+                || t.matches(".* (stop (bhejna|messaging|sending|calling|texting|msg|messages)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)"
+                        + "|(message|messages|msg) (band karo|band kar do|mat bhejo|mat bhejna|mat karo|mat karna|na karo|na bhejo)) .*")
+                || text.matches("(?s).*(\u092E\u0948\u0938\u0947\u091C|\u092E\u0947\u0938\u0947\u091C|\u0938\u0902\u0926\u0947\u0936) (\u092E\u0924|\u092C\u0902\u0926).*")
+                || text.matches("(?s).*(\u0BAE\u0BC6\u0B9A\u0BC7\u0B9C\u0BCD|\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BBF) (\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BBE\u0BA4|\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BBE\u0BA4|\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD).*");
+    }
+
+    private static final Set<String> NO = Set.of("no", "nope", "nahi", "nahin", "\u0928\u0939\u0940\u0902", "\u0B87\u0BB2\u0BCD\u0BB2\u0BC8", "\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD");
+
+    /** A bare refusal of the pending proposal; "no, evening" is not one. */
+    public static boolean isNo(String text) {
+        for (String w : norm(text).trim().split(" ")) if (!NO.contains(w)) return false;
+        return true;
+    }
+
+    /** "28 December", "28th dec" or "December 28" as days from today; may fall outside the window. */
+    public static Integer dateOffset(String text, LocalDate today) {
+        var m = java.util.regex.Pattern.compile(" (?:(\\d{1,2})(?:st|nd|rd|th)? (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+                + "|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\\d{1,2})(?:st|nd|rd|th)?) ").matcher(norm(text));
+        if (!m.find()) return null;
+        int day = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(4));
+        String name = m.group(2) != null ? m.group(2) : m.group(3);
+        int month = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(name) / 3 + 1;
+        try {
+            LocalDate d = LocalDate.of(today.getYear(), month, day);
+            if (d.isBefore(today.minusMonths(6))) d = d.plusYears(1);
+            return (int) java.time.temporal.ChronoUnit.DAYS.between(today, d);
+        } catch (java.time.DateTimeException e) {
+            return null;
+        }
     }
 
     private static final Set<String> YES = Set.of("yes", "yeah", "yep", "ok", "okay", "sure", "confirm", "confirmed",
@@ -38,7 +67,7 @@ public final class Rules {
     /** Clear requests that should not depend on the LLM. "prepaid", "rto" or null. */
     public static String request(String text) {
         String t = norm(text);
-        if (t.matches(".* (don't cancel|cancel mat|not cancel) .*")) return null;
+        if (t.matches(".* (don't cancel|dont cancel|do not cancel|not cancel|cancel (mat|nahi|nahin|na)) .*")) return null;
         if (t.matches(".* (pay online|online pay|online payment|upi) .*") || t.contains("\u0911\u0928\u0932\u093E\u0907\u0928") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD")) return "prepaid";
         if (t.matches(".* (never ordered|not ordered|didn't order|did not order|order nahi kiya|nahi chahiye|cancel) .*")
                 || t.contains("\u0911\u0930\u094D\u0921\u0930 \u0928\u0939\u0940\u0902 \u0915\u093F\u092F\u093E") || t.contains("\u0930\u0926\u094D\u0926")
@@ -47,7 +76,7 @@ public final class Rules {
     }
 
     public static String slot(String text) {
-        String t = norm(text);
+        String t = norm(text).replaceAll(" eve ", " evening ").replaceAll(" (mrng|morn) ", " morning ");
         Map<String, String[]> words = new LinkedHashMap<>();
         words.put("morning", new String[] {"morning", "subah", "\u0938\u0941\u092C\u0939", "\u0B95\u0BBE\u0BB2\u0BC8"});
         words.put("afternoon", new String[] {"afternoon", "dopahar", "\u0926\u094B\u092A\u0939\u0930", "\u0BAE\u0BA4\u0BBF\u0BAF\u0BAE\u0BCD"});
@@ -67,6 +96,8 @@ public final class Rules {
     /** Days from today: 0, 1 or 2. Null if absent or if two different days are mentioned. */
     public static Integer dayOffset(String text) {
         String t = norm(text)
+                .replaceAll(" (tmrw|tmr|tmrrw|2moro|tomm?orow) ", " tomorrow ")
+                .replaceAll(" (after|in) (2|two) days | (2|do) din (baad|bad) ", " day after tomorrow ")
                 .replaceAll(" (today|aaj|tomorrow|kal) (nahi|nahin) ", " ")
                 .replaceAll(" not (today|tomorrow) ", " ");
         boolean two = false;

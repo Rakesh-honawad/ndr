@@ -104,7 +104,7 @@ function Ops() {
   const list = usePoll(() => key ? api('/ops/conversations?state=' + filter, null, key) : Promise.resolve([]), [key, filter])
   const m = usePoll(() => key ? api('/ops/metrics', null, key) : Promise.resolve(null), [key])
   const d = usePoll(() => sel ? api('/ops/conversations/' + sel.id, null, key) : Promise.resolve(null), [sel?.id])
-  const ships = usePoll(() => api('/chat/shipments'), [])
+  const ships = usePoll(() => key ? api('/chat/shipments', null, key) : Promise.resolve([]), [key])
   if (!key) return <Login onLogin={setKey} />
   const current = (list || []).find(c => c.id === sel?.id) || sel
   return (

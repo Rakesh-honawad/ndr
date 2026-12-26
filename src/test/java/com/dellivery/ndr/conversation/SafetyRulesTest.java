@@ -1,0 +1,39 @@
+package com.dellivery.ndr.conversation;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.dellivery.ndr.llm.PiiGuard;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class SafetyRulesTest {
+    @Test
+    void optOutPhrases() {
+        for (String s : new String[] {"STOP!!", "please stop", "stop calling me", "band karo", "message band karo",
+                "stop bhejna band karo", "मुझे मैसेज मत भेजो", "மெசேஜ் அனுப்பாதீங்க"}) assertTrue(Rules.isStop(s), s);
+        for (String s : new String[] {"You people are useless idiots, stop wasting my time", "don't call me in the morning",
+                "tomorrow evening"}) assertFalse(Rules.isStop(s), s);
+    }
+
+    @Test
+    void addressesStayLocal() {
+        for (String s : new String[] {"12 MG Rd Indiranagar", "मेरा घर गांधी चौक मंदिर के सामने है",
+                "காந்தி தெரு, பிள்ளையார் கோவில் பக்கத்தில்", "Gandhi chowk, mandir ke samne wala ghar"})
+            assertNull(PiiGuard.safe(s, null), s);
+        assertEquals("call [phone]", PiiGuard.safe("call ९८७६५४३२१०", null));
+    }
+
+    @Test
+    void datesAndRefusals() {
+        LocalDate today = LocalDate.of(2026, 12, 26);
+        assertEquals(2, Rules.dateOffset("28 december evening", today));
+        assertEquals(6, Rules.dateOffset("Jan 1", today));
+        assertEquals(1, Rules.dayOffset("tmrw eve"));
+        assertEquals("evening", Rules.slot("tmrw eve"));
+        assertEquals(2, Rules.dayOffset("after 2 days"));
+        assertTrue(Rules.isNo("no"));
+        assertFalse(Rules.isNo("no, evening"));
+        assertNull(Rules.request("cancel nahi karna"));
+        assertNull(Rules.request("mujhe cancel nahi chahiye"));
+    }
+}

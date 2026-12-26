@@ -45,6 +45,10 @@ public class ConversationService {
         UUID id = (UUID) jdbc.sql("select id from conversations where tenant_key_enc = ? and ndr_id = ?")
             .params(enc, ndrId).query().singleRow().get("id");
         String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String hello = Openers.hello(json.readTree(body).path("data").path(0).path("reason_code").asString(""), pref); JsonNode ev = json.readTree(body).path("data").path(0); jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) on conflict (ndr_id) do nothing").params(ndrId, awb, ev.toString()).update(); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
+        if (optedOut(id)) {
+            state(id, "OPTED_OUT", null);
+            return Map.of("conversation_id", id.toString(), "messages", List.of());
+        }
         if (jdbc.sql("select count(*) from messages where conversation_id = ?").param(id).query(Integer.class).single() == 0) save(id, "agent", hello);
         return Map.of("conversation_id", id.toString(), "messages", List.of(Map.of("text", hello)));
     }
@@ -73,6 +77,7 @@ public class ConversationService {
             write(id, c, n, "opt-out", Map.of(), b -> json.readTree(b).path("opted_out").asBoolean(false));
             return Replies.get("STOPPED", lang);
         }
+        if (optedOut(id)) return null;
         if (state.equals("CLOSED")) return null;
         if (state.equals("HUMAN")) {
             String ack = Fallback.get("WAITING", lang);
@@ -84,6 +89,10 @@ public class ConversationService {
         JsonNode p = json.readTree(c.get("pending") == null ? "{}" : (String) c.get("pending"));
         boolean askedAddress = p.path("action").asString("").equals("address");
         if (state.equals("CONFIRMING") && Rules.isYes(text)) return execute(id, c, n, p, lang);
+        if (state.equals("CONFIRMING") && Rules.isNo(text)) {
+            ask(id, "COLLECTING", Map.of());
+            return Fallback.get("DECLINED", lang);
+        }
         if (askedAddress && Rules.isYes(text)) return Texts.get("ASK_ADDR", lang);
 
         if (com.dellivery.ndr.llm.PiiGuard.safe(text, null) == null) return address(id, c, p, text, lang);
@@ -97,6 +106,7 @@ public class ConversationService {
 
         Integer offset = Rules.dayOffset(text);
         if (offset == null) offset = Rules.weekdayOffset(text, LocalDate.now(ZoneId.of("Asia/Kolkata")));
+        if (offset == null) offset = Rules.dateOffset(text, LocalDate.now(ZoneId.of("Asia/Kolkata")));
         String newSlot = Rules.slot(text);
         if (offset != null || newSlot != null) {
             if (addressOpen) {
@@ -149,6 +159,7 @@ public class ConversationService {
         var intent = key == null || key.isBlank() ? com.dellivery.ndr.llm.GeminiExtractor.Intent.UNCLEAR
                 : new com.dellivery.ndr.llm.GeminiExtractor(key, "gemini-3.5-flash-lite").intent(text, jdbc.sql("select payload->'customer'->>'name' from ndr_events where awb = ? limit 1").param(c.get("awb")).query(String.class).optional().orElse(null));
         switch (intent) {
+            case REATTEMPT -> { ask(id, "COLLECTING", Map.of("action", "reattempt")); return Replies.get("ASK_DAY", lang); }
             case PREPAID -> { ask(id, "CONFIRMING", Map.of("action", "prepaid")); return Texts.get("CONFIRM_PREPAID", lang); }
             case REFUSE -> { ask(id, "CONFIRMING", Map.of("action", "rto")); return Texts.get("CONFIRM_RTO", lang); }
             case ADDRESS -> { ask(id, "COLLECTING", Map.of("action", "address")); return Texts.get("ASK_ADDR", lang); }
@@ -164,6 +175,25 @@ public class ConversationService {
                         "pincode", p.path("pincode").asString(""), "unclear", "1"));
                 return Fallback.get("MENU", lang);
             }
+        }
+    }
+
+    /** True if this phone opted out in any conversation of the same tenant key. */
+    private boolean optedOut(UUID id) {
+        return jdbc.sql("""
+                select count(*) from conversations c
+                join ndr_events mine on mine.ndr_id = c.ndr_id
+                join ndr_events other on other.payload->'customer'->>'phone' = mine.payload->'customer'->>'phone'
+                join conversations o on o.ndr_id = other.ndr_id and o.tenant_key_enc = c.tenant_key_enc
+                where c.id = ? and o.state = 'OPTED_OUT'
+                """).param(id).query(Integer.class).single() > 0;
+    }
+
+    /** Waits for any message being handled, so its state change cannot overwrite the takeover. */
+    public void takeover(UUID id) {
+        synchronized (locks.computeIfAbsent(id, k -> new Object())) {
+            jdbc.sql("update conversations set state = 'HUMAN' where id = ? and state <> 'OPTED_OUT'").param(id).update();
+            jdbc.sql("insert into timeline (conversation_id, event) values (?, 'human takeover')").param(id).update();
         }
     }
 

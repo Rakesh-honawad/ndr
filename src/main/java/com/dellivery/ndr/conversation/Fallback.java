@@ -4,6 +4,12 @@ public final class Fallback {
     private Fallback() {}
 
     public static String get(String key, String lang) {
+        if (key.equals("DECLINED")) return switch (lang) {
+            case "hi" -> "ठीक है, कुछ नहीं बदला गया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?";
+            case "hinglish" -> "Theek hai, kuch nahi badla. Aap kya chahte hain: naya din aur time, naya address, online payment, ya parcel wapas?";
+            case "ta" -> "சரி, எதுவும் மாற்றப்படவில்லை. புதிய நாள் மற்றும் நேரம், புதிய முகவரி, ஆன்லைன் கட்டணம், அல்லது திருப்பி அனுப்புவது, எது வேண்டும்?";
+            default -> "Okay, nothing was changed. Would you like a new day and time, a new address, to pay online, or to return the parcel?";
+        };
         int i = switch (key) { case "MENU" -> 0; case "HANDOFF" -> 1; default -> 2; };
         return switch (lang) {
             case "hi" -> new String[] {"माफ़ कीजिए, मैं समझ नहीं पाया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?",
