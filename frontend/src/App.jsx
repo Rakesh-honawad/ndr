@@ -120,6 +120,10 @@ function Ops() {
   const [q, setQ] = useState('')
   const [disputed, setDisputed] = useState('')
   const [sel, setSel] = useState(null)
+  const [alerts, setAlerts] = useState(false)
+  const attention = usePoll(() => key ? api('/ops/attention', null, key) : Promise.resolve([]), [key])
+  const waiting = attention?.[0]?.total || 0
+  useEffect(() => { document.title = (waiting ? `(${waiting}) ` : '') + 'Dellivery Support' }, [waiting])
   const list = usePoll(() => key ? api('/ops/conversations?' + new URLSearchParams({ state: filter, reason, q, disputed }), null, key) : Promise.resolve([]), [key, filter, reason, q, disputed])
   const m = usePoll(() => key ? api('/ops/metrics', null, key) : Promise.resolve(null), [key])
   const d = usePoll(() => sel ? api('/ops/conversations/' + sel.id, null, key) : Promise.resolve(null), [sel?.id])
@@ -130,11 +134,24 @@ function Ops() {
     <div className="desk">
       <header>
         <b>Dellivery NDR desk</b>
+        <button className={'bell' + (waiting ? ' hot' : '')} aria-expanded={alerts} onClick={() => setAlerts(!alerts)}>
+          Needs attention <span>{waiting}</span>
+        </button>
         <select value="" onChange={e => window.open('#/c/' + e.target.value)}>
           <option value="" disabled>Demo: open a customer link</option>
           {(ships || []).map(s => <option key={s.awb} value={s.awb}>{s.awb} - {s.reason}</option>)}
         </select>
       </header>
+      {alerts && <div className="alerts">
+        {!waiting && <p>No chats are waiting for a person.</p>}
+        {(attention || []).map(a => (
+          <button key={a.id} onClick={() => { setSel(a); setAlerts(false) }}>
+            <span><b>{a.name || a.awb}</b><small>{a.awb} · {a.brand}</small></span>
+            <span>{a.asked && <i className="dispute">Asked for a person</i>}<small>waiting {a.minutes < 60 ? `${a.minutes} min` : `${Math.floor(a.minutes / 60)} h`}</small></span>
+          </button>
+        ))}
+        {waiting > 50 && <p>Showing 50 of {waiting}.</p>}
+      </div>}
       <div className="cards">
         {m && [['Contacted', m.contacted], ['Replied', m.replied], ['Confirmed', m.confirmed], ['Rebooked or prepaid', `${m.booked} (${m.rescued_pct}%)`],
           ['Waiting for desk', m.waiting], ['Opted out', m.opted_out], ['Avg time to rebook', m.avg_minutes + ' min'],

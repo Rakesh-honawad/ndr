@@ -97,6 +97,26 @@ public class WebController {
         if (sent == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Take over first");
     }
 
+    /** Handed-over chats that nobody has answered since the customer last wrote. */
+    @GetMapping("/ops/attention")
+    public Object attention(@RequestHeader("X-Ops-Key") String key) {
+        check(key);
+        return jdbc.sql("""
+            select c.id, c.awb, c.state, e.payload->>'brand' as brand, e.payload->'customer'->>'name' as name,
+              c.disputed_at is not null as disputed, e.payload->>'courier_remark' as remark,
+              exists (select 1 from timeline t where t.conversation_id = c.id and t.event = 'customer asked for a person') as asked,
+              floor(extract(epoch from now() - m.created_at) / 60) as minutes,
+              count(*) over () as total
+            from conversations c
+            left join ndr_events e on e.ndr_id = c.ndr_id
+            join lateral (select sender, created_at from messages where conversation_id = c.id order by id desc limit 1) m on true
+            where c.state = 'HUMAN' and m.sender <> 'human'
+              and not exists (select 1 from messages h where h.conversation_id = c.id and h.sender = 'human'
+                  and h.id > coalesce((select max(id) from messages x where x.conversation_id = c.id and x.sender = 'customer'), 0))
+            order by asked desc, m.created_at limit 50
+            """).query().listOfRows();
+    }
+
     @GetMapping("/ops/metrics")
     public Object metrics(@RequestHeader("X-Ops-Key") String key) {
         check(key);
