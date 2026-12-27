@@ -51,7 +51,7 @@ public class ConversationService {
             .params(UUID.randomUUID(), awb, ndrId, enc).update();
         UUID id = (UUID) jdbc.sql("select id from conversations where tenant_key_enc = ? and ndr_id = ?")
             .params(enc, ndrId).query().singleRow().get("id");
-        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String brand = json.readTree(body).path("data").path(0).path("brand").asString(""); String hello = Brands.opener(brand, pref, Openers.hello(json.readTree(body).path("data").path(0).path("reason_code").asString(""), pref)); JsonNode ev = json.readTree(body).path("data").path(0); jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) on conflict (ndr_id) do nothing").params(ndrId, awb, ev.toString()).update(); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
+        String pref = json.readTree(body).path("data").path(0).path("customer").path("preferred_language").asString(""); String brand = json.readTree(body).path("data").path(0).path("brand").asString(""); String hello = Brands.opener(brand, pref, withoutGreeting(Openers.hello(json.readTree(body).path("data").path(0).path("reason_code").asString(""), pref))); JsonNode ev = json.readTree(body).path("data").path(0); jdbc.sql("insert into ndr_events (ndr_id, awb, payload) values (?, ?, cast(? as jsonb)) on conflict (ndr_id) do nothing").params(ndrId, awb, ev.toString()).update(); jdbc.sql("update conversations set language = ? where id = ?").params(pref.isEmpty() ? "en" : pref, id).update();
         if (optedOut(id)) {
             state(id, "OPTED_OUT", null);
             return Map.of("conversation_id", id.toString(), "messages", List.of());
@@ -233,7 +233,18 @@ public class ConversationService {
                 return Fallback.get("SLOT_OVER", lang);
             }
             ask(id, "CONFIRMING", next);
-            return Replies.get("CONFIRM", lang, date, slot);
+            return Replies.get("CONFIRM", lang, spoken(date, lang), slot);
+    }
+
+    static String withoutGreeting(String text) {
+        String rest = text.replaceFirst("^(Hi|Hello|नमस्ते|வணக்கம்)[,!.।]\\s*", "");
+        return rest.isEmpty() ? text : Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
+    }
+
+    /** "Monday 28 December" in the customer's language; the TMS still gets the ISO date. */
+    static String spoken(String date, String lang) {
+        return LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM",
+                Locale.forLanguageTag(lang.equals("hinglish") ? "en" : lang)));
     }
 
     private void aiLog(UUID id, String sent, String result) {
@@ -318,7 +329,7 @@ public class ConversationService {
         }
         next.put("city", city);
         ask(id, "CONFIRMING", next);
-        return String.format(Texts.get("CONFIRM_ADDR", lang), line1 + ", " + a.pincode());
+        return String.format(Texts.get("CONFIRM_ADDR", lang), line1 + (landmark.isEmpty() ? "" : ", " + landmark) + ", " + a.pincode());
     }
 
     private String execute(UUID id, Map<String, Object> c, int n, JsonNode p, String lang) throws Exception {
@@ -353,7 +364,7 @@ public class ConversationService {
         }
         state(id, "RESOLVED", null);
         return switch (action) {
-            case "reattempt" -> Replies.get("DONE", lang, date, slot);
+            case "reattempt" -> Replies.get("DONE", lang, spoken(date, lang), slot);
             case "address" -> Texts.get("DONE_ADDR", lang) + " " + Replies.get("ASK_DAY", lang);
             case "prepaid" -> Texts.get("DONE_PREPAID", lang) + " " + paymentLink(c);
             default -> Texts.get("DONE_RTO", lang);
