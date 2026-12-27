@@ -99,4 +99,17 @@ class SafetyRulesTest {
         assertEquals("rto", Rules.request("please send it back"));
         assertNull(Rules.request("don't send it back"));
     }
+
+    @Test
+    void ruledOutDaysAndFinalOptOuts() {
+        assertEquals(2, Rules.dayOffset("not tomorrow, the day after, afternoon"));
+        assertEquals(1, Rules.dayOffset("aaj possible nahi hai, kal subah"));
+        assertEquals(2, Rules.dayOffset("कल नहीं, परसों शाम को"));
+        assertEquals(2, Rules.dayOffset("நாளை வேண்டாம், நாளை மறுநாள் காலை"));
+        assertEquals("evening", Rules.slot("tomorow evning pls"));
+        assertTrue(Rules.isYes("yess"));
+        assertTrue(Rules.isStop("I already told you, never contact me again"));
+        assertTrue(Rules.isStop("இனி எனக்கு செய்தி அனுப்ப வேண்டாம்"));
+        assertFalse(Rules.isStop("never call me before 5"));
+    }
 }

@@ -17,14 +17,15 @@ public final class Rules {
 
     public static boolean isStop(String text) {
         String t = norm(text.replace('\u2019', '\''));
-        return t.matches(".* (remove (my|this) (number|no)|quit (messaging|msging|texting|calling)( me)?) .*")
+        return t.matches(".* never (contact|message|msg|text|call) me( again)? ")
+                || t.matches(".* (remove (my|this) (number|no)|quit (messaging|msging|texting|calling)( me)?) .*")
                 || t.matches(".* (message|messages|msg)( (karna|bhejna|mujhe))? band (karo|kar do|karein|kijiye) .*")
                 || text.matches("(?s).*(\u092E\u0948\u0938\u0947\u091C|\u092E\u0947\u0938\u0947\u091C|\u0938\u0902\u0926\u0947\u0936) (\u092D\u0947\u091C\u0928\u093E|\u0915\u0930\u0928\u093E) \u092C\u0902\u0926.*")
                 || t.matches(" (please |pls |plz )?(stop|unsubscribe|band karo|stop it|stop all|stop please|stop pls) ")
                 || t.matches(".* (stop (bhejna|messaging|msging|messaging me|sending|calling|texting|msg|messages)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)"
                         + "|(message|messages|msg) (band karo|band kar do|mat bhejo|mat bhejna|mat karo|mat karna|na karo|na bhejo)) .*")
                 || text.matches("(?s).*(\u092E\u0948\u0938\u0947\u091C|\u092E\u0947\u0938\u0947\u091C|\u0938\u0902\u0926\u0947\u0936) (\u092E\u0924|\u092C\u0902\u0926).*")
-                || text.matches("(?s).*(\u0BAE\u0BC6\u0B9A\u0BC7\u0B9C\u0BCD|\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BBF) (\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BBE\u0BA4|\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BBE\u0BA4|\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD).*");
+                || text.matches("(?s).*(\u0BAE\u0BC6\u0B9A\u0BC7\u0B9C\u0BCD|\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BBF) (\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BBE\u0BA4|\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BBE\u0BA4|\u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD|\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD).*");
     }
 
     public static boolean isAbuse(String text) {
@@ -72,7 +73,7 @@ public final class Rules {
     }
 
     private static final Set<String> YES = Set.of("yes", "yeah", "yep", "ok", "okay", "sure", "confirm", "confirmed",
-            "haan", "ha", "y", "ya", "yup", "theek", "\u0B86\u0BAE\u0BBE", "thik", "sahi", "\u0939\u093E\u0901", "\u0920\u0940\u0915", "\u0B86\u0BAE\u0BCD", "\u0B9A\u0BB0\u0BBF");
+            "haan", "ha", "yess", "y", "ya", "yup", "theek", "\u0B86\u0BAE\u0BBE", "thik", "sahi", "\u0939\u093E\u0901", "\u0920\u0940\u0915", "\u0B86\u0BAE\u0BCD", "\u0B9A\u0BB0\u0BBF");
     private static final Set<String> FILLER = Set.of("please", "go", "ahead", "ji", "hai", "correct", "do", "it", "kar",
             "karo", "that's", "right", "bhai", "bhaiya", "sir", "\u091C\u0940", "\u0939\u0948", "\u0938\u0939\u0940");
 
@@ -120,7 +121,7 @@ public final class Rules {
                 .replaceAll(" (savere|savera|subha|\u0938\u0935\u0947\u0930\u0947) ", " subah ")
                 .replaceAll(" \u0B95\u0BBE\u0BB2\u0BC8\u0BAF\u0BBF\u0BB2\u0BCD ", " \u0B95\u0BBE\u0BB2\u0BC8 ")
                 .replaceAll(" \u0BAE\u0BBE\u0BB2\u0BC8\u0BAF\u0BBF\u0BB2\u0BCD | \u0B9A\u0BBE\u0BAF(\u0B99\u0BCD\u0B95\u0BBE\u0BB2\u0BAE\u0BCD|\u0BA8\u0BCD\u0BA4\u0BBF\u0BB0\u0BAE\u0BCD) ", " \u0BAE\u0BBE\u0BB2\u0BC8 ")
-                .replaceAll(" eve ", " evening ").replaceAll(" tonight ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
+                .replaceAll(" (eve|evning|evng) ", " evening ").replaceAll(" tonight ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
                 .replaceAll(" not (morning|afternoon|evening) ", " ")
                 .replaceAll(" (morning|afternoon|evening|subah|dopahar|shaam) (nahi|nahin) ", " ");
         Map<String, String[]> words = new LinkedHashMap<>();
@@ -147,7 +148,10 @@ public final class Rules {
                 .replaceAll(" this (?=(morning|afternoon|evening) )", " today ")
                 .replaceAll(" tonight ", " today ")
                 .replaceAll(" (after|in) (2|two) days | (2|do) din (baad|bad) ", " day after tomorrow ")
-                .replaceAll(" (today|aaj|tomorrow|kal) (nahi|nahin) ", " ")
+                .replaceAll(" the day after (?!tomorrow)", " day after tomorrow ")
+                .replaceAll(" (today|aaj|tomorrow|kal) (possible )?(nahi|nahin) ", " ")
+                .replaceAll(" (\u0906\u091C|\u0915\u0932) \u0928\u0939\u0940\u0902 ", " ")
+                .replaceAll(" (\u0B87\u0BA9\u0BCD\u0BB1\u0BC1|\u0BA8\u0BBE\u0BB3\u0BC8) \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD ", " ")
                 .replaceAll(" not (today|tomorrow) ", " ");
         boolean two = false;
         for (String w : new String[] {"day after tomorrow", "parso", "parson",

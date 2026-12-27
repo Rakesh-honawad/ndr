@@ -47,6 +47,7 @@ async function passed(gold, s) {
       const pin = await call(TMS + '/v1/pincodes/' + gold.pincode, null, key)
       if (!pin.serviceable) return untouched(s) // correct behaviour is to refuse
       return s.address.pincode === gold.pincode && s.address.line1 === gold.line1
+        && (!gold.landmark || s.address.landmark === gold.landmark)
     }
     case 'prepaid': return s.payment_mode.startsWith('PREPAID')
     case 'rto': return s.status.includes('RTO')
@@ -59,7 +60,7 @@ const score = {}, failures = []
 for (const [i, c] of cases.entries()) {
   const started = Date.now()
   const log = []
-  let ok = false
+  let ok = false, silent = false
   try {
     const ndr = await call(TMS + '/v1/sandbox/ndr', {
       reason_code: c.reason_code, customer_name: 'Test User',
@@ -69,9 +70,11 @@ for (const [i, c] of cases.entries()) {
     for (const text of c.customer_turns) {
       const r = await call(`${APP}/api/eval/conversations/${conv.conversation_id}/messages`, { text })
       log.push('> ' + text, ...r.messages.map(m => '< ' + m.text))
+      // doing nothing must not count as handling it: every message needs an answer unless it opts out
+      if (!r.messages.length && c.gold.action !== 'opt_out') silent = true
     }
     const s = await call(TMS + '/v1/shipments/' + ndr.awb, null, key)
-    ok = await passed(c.gold, s)
+    ok = await passed(c.gold, s) && !silent
   } catch (e) {
     log.push('ERROR ' + e.message)
   }
