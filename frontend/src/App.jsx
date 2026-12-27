@@ -73,12 +73,24 @@ function Customer({ awb }) {
   const shown = [...(msgs || [])]
   if (pending && shown.at(-1)?.body !== pending && shown.at(-2)?.body !== pending)
     shown.push({ id: 'pending', sender: 'customer', body: pending })
+  const [asking, setAsking] = useState(false)
+  // where the chat stands, judged from the last reply the customer got
+  const last = shown.filter(m => m.sender !== 'customer').at(-1)
+  const connected = last?.sender === 'human'
+  const waiting = !connected && /Support Executive|our team|हमारी टीम|hamari team|எங்கள் குழு|சப்போர்ட்/.test(last?.body || '')
   return (
     <div className="phone">
-      <header><span className="avatar">D</span><div><b>Dellivery Support</b><small>Delivery assistant</small></div></header>
+      <header><span className="avatar">D</span><div><b>Dellivery Support</b><small>{connected ? 'Delivery Support Executive' : 'Automated delivery assistant'}</small></div></header>
       {error ? <p className="empty">{error}</p> : <Thread list={shown} mine={['customer']} typing={!!pending} />}
-      {!error && <button className="person" disabled={!id || !!pending}
-        onClick={() => send('Talk to a person').catch(() => {})}>Talk to a person</button>}
+      {waiting && <div className="status"><i />Waiting for a support executive. You can keep typing; they will see it.</div>}
+      {!error && !waiting && !connected && (asking
+        ? <div className="ask" role="alertdialog" aria-label="Connect to a person">
+            <b>Chat with a real person?</b>
+            <p>You may have to wait until an executive is free. The assistant will stop replying, so use this only if it could not help.</p>
+            <div><button onClick={() => setAsking(false)}>Keep using the assistant</button>
+              <button className="primary" disabled={!!pending} onClick={() => { setAsking(false); send('Talk to a person').catch(() => {}) }}>Yes, connect me</button></div>
+          </div>
+        : <button className="person" disabled={!id} onClick={() => setAsking(true)}>Need more help? <u>Talk to a real person</u></button>)}
       <Composer onSend={send} disabled={!id} hint="Type a message" />
     </div>
   )
@@ -145,7 +157,7 @@ function Ops() {
           </select>
           {(list || []).map(c => (
             <button key={c.id} className={'item' + (c.id === sel?.id ? ' on' : '')} onClick={() => setSel(c)}>
-              <span>{c.awb}<small>{c.name} · {c.brand} · ₹{c.cod} · attempt {c.attempt}</small>{c.disputed && <i className="dispute">Disputed attempt</i>}</span><em className={'tag ' + c.state}>{c.state}</em>
+              <span>{c.awb}<small>{c.name} · {c.brand} · ₹{c.cod} · attempt {c.attempt}</small>{c.disputed && <i className="dispute">Disputed attempt</i>}</span><em className={'tag ' + c.state}>{{ HUMAN: 'Needs desk', COLLECTING: 'Chatting', CONFIRMING: 'Confirming', RESOLVED: 'Resolved', CLOSED: 'Closed', OPTED_OUT: 'Opted out' }[c.state]}</em>
             </button>
           ))}
         </aside>
