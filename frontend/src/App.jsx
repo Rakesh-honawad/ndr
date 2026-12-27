@@ -136,7 +136,7 @@ function Ops() {
           </select>
           {(list || []).map(c => (
             <button key={c.id} className={'item' + (c.id === sel?.id ? ' on' : '')} onClick={() => setSel(c)}>
-              <span>{c.awb}<small>{c.brand} · ₹{c.cod} · attempt {c.attempt}</small></span><em className={'tag ' + c.state}>{c.state}</em>
+              <span>{c.awb}<small>{c.name} · {c.brand} · ₹{c.cod} · attempt {c.attempt}</small></span><em className={'tag ' + c.state}>{c.state}</em>
             </button>
           ))}
         </aside>

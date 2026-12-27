@@ -56,6 +56,14 @@ public class ConversationService {
             state(id, "OPTED_OUT", null);
             return Map.of("conversation_id", id.toString(), "messages", List.of());
         }
+        // the recipient on the order, never a name typed in the chat
+        String first = json.readTree(body).path("data").path(0).path("customer").path("name").asString("").trim().split(" ")[0];
+        if (!first.isEmpty()) hello = switch (pref) {
+            case "hi" -> "नमस्ते " + first + " जी। ";
+            case "ta" -> "வணக்கம் " + first + ". ";
+            case "hinglish" -> "Namaste " + first + " ji. ";
+            default -> "Hi " + first + ". ";
+        } + hello;
         if (jdbc.sql("select count(*) from messages where conversation_id = ?").param(id).query(Integer.class).single() == 0) save(id, "agent", hello);
         return Map.of("conversation_id", id.toString(), "messages", List.of(Map.of("text", hello)));
     }

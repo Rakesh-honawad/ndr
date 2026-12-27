@@ -56,7 +56,7 @@ public class WebController {
         check(key);
         // triage: cases waiting for a person first, then the most money at risk
         return jdbc.sql("""
-            select c.id, c.awb, c.state, c.language, e.payload->>'reason_code' as reason, e.payload->>'brand' as brand,
+            select c.id, c.awb, c.state, c.language, e.payload->>'reason_code' as reason, e.payload->>'brand' as brand, e.payload->'customer'->>'name' as name,
               e.payload->>'cod_amount' as cod, e.payload->>'attempt_no' as attempt
             from conversations c left join ndr_events e on e.ndr_id = c.ndr_id
             where (? = '' or c.state = ?) and (? = '' or e.payload->>'reason_code' = ?) and (? = '' or c.awb ilike '%' || ? || '%')
