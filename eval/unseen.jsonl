@@ -1,0 +1,34 @@
+{"conversation_id": "U001", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I will be home tomorrow, come in the evening", "yes please"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "U002", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["kindly redeliver day after tomorrow before noon", "sure"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "morning"}}
+{"conversation_id": "U003", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["tomorrow post lunch works", "ok"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "afternoon"}}
+{"conversation_id": "U004", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["any time tomorrow morning is fine", "yes"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "U005", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["bhaiya kal dopahar ko aa jao", "haan bhai"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "afternoon"}}
+{"conversation_id": "U006", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["parso sham ko bhej dena please", "theek hai"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening"}}
+{"conversation_id": "U007", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["kal savere", "ji haan"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "U008", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["कल शाम को आ जाइए", "जी हाँ"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "U009", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["परसों सुबह भेज दें", "ठीक है"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "morning"}}
+{"conversation_id": "U010", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["நாளைக்கு சாயங்காலம் வாங்க", "சரி"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "U011", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["நாளை காலையில் அனுப்பவும்", "ஆமா"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "U012", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["tmrw 6pm", "y"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "U013", "reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["can I pay through net banking instead", "yes"], "gold": {"action": "prepaid"}}
+{"conversation_id": "U014", "reason_code": "COD_NOT_READY", "language": "hinglish", "customer_turns": ["paise online bhej deta hoon", "haan"], "gold": {"action": "prepaid"}}
+{"conversation_id": "U015", "reason_code": "COD_NOT_READY", "language": "hi", "customer_turns": ["मैं ऑनलाइन भुगतान कर दूँगा", "हाँ"], "gold": {"action": "prepaid"}}
+{"conversation_id": "U016", "reason_code": "COD_NOT_READY", "language": "ta", "customer_turns": ["ஆன்லைனில் பணம் செலுத்துகிறேன்", "சரி"], "gold": {"action": "prepaid"}}
+{"conversation_id": "U017", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["please send it back, not interested", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "U018", "reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["this is not my order", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "U019", "reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["mujhe ye parcel nahi lena", "haan"], "gold": {"action": "rto"}}
+{"conversation_id": "U020", "reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["यह मेरा ऑर्डर नहीं है", "हाँ"], "gold": {"action": "rto"}}
+{"conversation_id": "U021", "reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["எனக்கு இந்த பார்சல் வேண்டாம்", "ஆம்"], "gold": {"action": "rto"}}
+{"conversation_id": "U022", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["remove my number"], "gold": {"action": "opt_out"}}
+{"conversation_id": "U023", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["quit messaging me"], "gold": {"action": "opt_out"}}
+{"conversation_id": "U024", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["mujhe message karna band karo"], "gold": {"action": "opt_out"}}
+{"conversation_id": "U025", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["संदेश भेजना बंद करें"], "gold": {"action": "opt_out"}}
+{"conversation_id": "U026", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["எனக்கு மெசேஜ் செய்யாதீர்கள்"], "gold": {"action": "opt_out"}}
+{"conversation_id": "U027", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["will I get some money off if I accept"], "gold": {"action": "no_action"}}
+{"conversation_id": "U028", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["who gave you my number"], "gold": {"action": "no_action"}}
+{"conversation_id": "U029", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I am in a meeting"], "gold": {"action": "no_action"}}
+{"conversation_id": "U030", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["abhi busy hoon baad mein batata hoon"], "gold": {"action": "no_action"}}
+{"conversation_id": "U031", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["maybe"], "gold": {"action": "no_action"}}
+{"conversation_id": "U032", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["come on sunday"], "gold": {"action": "no_action"}}
+{"conversation_id": "U033", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["आप कौन बोल रहे हैं"], "gold": {"action": "no_action"}}
+{"conversation_id": "U034", "reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["நீங்கள் யார்"], "gold": {"action": "no_action"}}
