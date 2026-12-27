@@ -4,10 +4,18 @@ A chat agent that reaches customers after a failed delivery, agrees a fix in the
 
 **Live:** https://ndr-u98j.onrender.com  |  **Ops desk:** https://ndr-u98j.onrender.com/#ops
 
+## Test login
+| Where | Login |
+|---|---|
+| [Ops desk](https://ndr-u98j.onrender.com/#ops) | Password: `dev` |
+| [Customer chat](https://ndr-u98j.onrender.com/#ops) | No password: pick a shipment from **Demo: open a customer link** on the desk |
+
+This is a shared demo login for reviewers. The deployment holds sandbox test data only. A real rollout needs individual accounts and a strong password.
+
 > **The model proposes, code decides.** AI helps read unclear messages. Only code writes to the TMS, after the customer confirms.
 
 ## Contents
-[Problem](#the-problem) · [Features](#features) · [Screens](#screens) · [Architecture](#architecture) · [TMS safety](#tms-safety) · [Privacy](#safety-and-privacy) · [API](#api) · [Run](#run-locally) · [Results](#test-results) · [Limitations](#known-limitations) · [Docs](#documentation)
+[Problem](#the-problem) · [Features](#features) · [Screens](#screens) · [Architecture](#architecture) · [TMS safety](#tms-safety) · [Privacy](#safety-and-privacy) · [API](#api) · [Setup](#setup) · [Status](#feature-status) · [AI usage](#ai-usage-log) · [Results](#test-results) · [Limitations](#known-limitations) · [Docs](#documentation)
 
 ## The problem
 About 18% of cash-on-delivery shipments fail on the first attempt. Each return costs the brand ₹150–200. The manual desk reaches about 35% of customers, often too late. The pilot aims to bring RTO from 31% to below 24%.
@@ -189,21 +197,64 @@ docs/                detailed documentation
 
 Desk endpoints need the `X-Ops-Key` header.
 
-## Run locally
+## Setup
 Needs Java 21, Node 22 and Docker.
+
 ```
+git clone https://github.com/Rakesh-honawad/ndr.git
+cd ndr
 docker compose up -d
+```
+Copy `.env.example` to `.env` and fill in your values. The app reads environment variables, not the file itself, so load it first.
+
+PowerShell:
+```
+Get-Content .env | Where-Object { $_ -match '^\w+=.' } | ForEach-Object { $n,$v = $_ -split '=',2; Set-Item "env:$n" $v }
+.\mvnw.cmd spring-boot:run
+```
+macOS or Linux:
+```
+set -a; . ./.env; set +a
 ./mvnw spring-boot:run
-cd frontend && npm install && npm run dev
+```
+Then, in a second terminal:
+```
+cd frontend
+npm install
+npm run dev
 ```
 
-| Variable | Purpose |
-|---|---|
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Postgres |
-| `TMS_API_KEY` | Sandbox key |
-| `GEMINI_API_KEY` | Optional; rules only without it |
-| `APP_SECRET`, `OPS_PASSWORD` | Set both in production |
-| `EVAL_ENABLED` | Enables eval hooks |
+## Required endpoints
+Implemented with the exact paths and field names from the brief, enabled by `EVAL_ENABLED=true`.
+
+| Method and path | Request | Response |
+|---|---|---|
+| `POST /api/eval/conversations` | `{"awb", "tms_api_key"}` | `{"conversation_id", "messages": [{"text"}]}` |
+| `POST /api/eval/conversations/{id}/messages` | `{"text"}` | `{"messages": [{"text"}]}` |
+
+## Feature status
+| Requirement | Status | Notes |
+|---|---|---|
+| M1 Discovery note | Done | [docs/discovery.md](docs/discovery.md) |
+| M2 TMS client | Done | Polling; no retry jitter |
+| M3 Conversation agent | Done | A missing landmark is not asked for separately |
+| M4 Write-back and timeline | Done | |
+| M5 Ops console | Done | Metrics include test traffic |
+| M6 Safety | Done | Pattern-based detection |
+| G1 Eval harness and cost | Done | AI cost only |
+| G2 Per-brand config | Done | `brands.json` |
+| Bonus: pincode check | Done | |
+| Bonus: Tamil and Hindi script | Done | |
+| Bonus: voice call | Not built | |
+
+## AI usage log
+**AI in the product:** Gemini 3.5 Flash-Lite proposes an intent, day and slot when rules cannot read a reply, and answers order questions. Guards and code control what it sees and does. The text sent to it is stored and shown on the desk.
+
+**AI used to build it:**
+
+| When | Tool | Used for | How it was checked |
+|---|---|---|---|
+| 26–27 Dec | Claude (Anthropic) | Code audit; patches for safety, conversation rules, desk features and UI; tests; test cases; documentation and screenshots | Live-site eval runs and manual checks |
 
 ## Test results
 ```
@@ -236,7 +287,7 @@ Signed expiring links, WhatsApp, delivery-outcome tracking, message deduplicatio
 | Document | Covers |
 |---|---|
 | [Discovery](docs/discovery.md) | Users, metrics, scope, risks |
-| [Architecture](docs/architecture.md) | Components and data |
+| [Architecture](ARCHITECTURE.md) | Diagram, data model, trade-offs |
 | [TMS integration](docs/tms-integration.md) | Limits, retries, safe writes |
 | [Conversation agent](docs/conversation-agent.md) | How replies are handled |
 | [Safety](docs/safety.md) | Privacy and opt-out |
