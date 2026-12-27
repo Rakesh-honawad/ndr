@@ -112,7 +112,7 @@ public class Jobs {
     private void confirmLate(UUID id) {
         var rows = jdbc.sql("""
                 update conversations set state = 'RESOLVED' where id = ? and state = 'HUMAN'
-                  and not exists (select 1 from timeline t where t.conversation_id = conversations.id and t.event = 'human takeover')
+                  and not exists (select 1 from timeline t where t.conversation_id = conversations.id and t.event in ('human takeover', 'customer asked for a person'))
                 returning language
                 """).param(id).query().listOfRows();
         if (rows.isEmpty()) return;

@@ -28,6 +28,13 @@ public final class Rules {
         return norm(text).matches(".* (idiot|idiots|useless|stupid|shut up|bakwas|chutiya|madarchod|bhenchod|\u092C\u0915\u0935\u093E\u0938) .*");
     }
 
+    /** The customer asks for a person, by button or in their own words. */
+    public static boolean wantsPerson(String text) {
+        return norm(text).matches(".* ((talk|speak|chat|connect)( me)? (to|with) (a |an |the |your )?(real |live )?(person|human|agent|executive|someone)"
+                + "|customer care|(human|agent|insaan|executive) se baat|kisi (aadmi |insaan )?se baat) .*")
+                || text.matches("(?s).*((किसी|इंसान|एजेंट) से बात|(ஆளுடன்|மனிதருடன்|ஒருவருடன்) பேச).*");
+    }
+
     public static boolean isGreeting(String text) {
         return norm(text).matches(" (hi|hii+|hello|hey|namaste|namaskar|vanakkam|good (morning|afternoon|evening)|\u0928\u092E\u0938\u094D\u0924\u0947|\u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD) ");
     }

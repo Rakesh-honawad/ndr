@@ -30,7 +30,9 @@ function Thread({ list, mine, typing }) {
   return (
     <div className="thread">
       {(list || []).map(m => (
-        <div key={m.id} className={'bubble ' + (mine.includes(m.sender) ? 'out' : 'in')}>{m.body}</div>
+        <div key={m.id} className={'bubble ' + (mine.includes(m.sender) ? 'out' : 'in')}>
+          {m.sender === 'human' && <small className="who">Delivery Support Executive</small>}{m.body}
+        </div>
       ))}
       {typing && <div className="bubble in muted">typing...</div>}
       <div ref={end} />
@@ -75,6 +77,8 @@ function Customer({ awb }) {
     <div className="phone">
       <header><span className="avatar">D</span><div><b>Dellivery Support</b><small>Delivery assistant</small></div></header>
       {error ? <p className="empty">{error}</p> : <Thread list={shown} mine={['customer']} typing={!!pending} />}
+      {!error && <button className="person" disabled={!id || !!pending}
+        onClick={() => send('Talk to a person').catch(() => {})}>Talk to a person</button>}
       <Composer onSend={send} disabled={!id} hint="Type a message" />
     </div>
   )

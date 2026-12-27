@@ -34,6 +34,12 @@ public final class Fallback {
             case "ta" -> "அந்த நேரம் கடந்துவிட்டதால் எதுவும் பதிவு செய்யப்படவில்லை. எந்த நாள் மற்றும் நேரம் வேண்டும்?";
             default -> "That time has now passed, so nothing was booked. Which day and time should we come instead?";
         };
+        if (key.equals("PERSON")) return switch (lang) {
+            case "hi" -> "कृपया प्रतीक्षा करें। हमारे डिलीवरी सपोर्ट एग्ज़ीक्यूटिव यहीं आपको जवाब देंगे।";
+            case "hinglish" -> "Please wait kijiye. Hamare Delivery Support Executive yahin reply karenge.";
+            case "ta" -> "தயவுசெய்து காத்திருங்கள். எங்கள் டெலிவரி சப்போர்ட் எக்ஸிகியூட்டிவ் இங்கே பதிலளிப்பார்.";
+            default -> "Please wait. Our Delivery Support Executive will reply to you here.";
+        };
         if (key.equals("DECLINED")) return switch (lang) {
             case "hi" -> "ठीक है, कुछ नहीं बदला गया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?";
             case "hinglish" -> "Theek hai, kuch nahi badla. Aap kya chahte hain: naya din aur time, naya address, online payment, ya parcel wapas?";

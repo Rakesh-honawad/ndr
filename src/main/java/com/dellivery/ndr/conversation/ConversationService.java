@@ -103,6 +103,14 @@ public class ConversationService {
             return Replies.get("STOPPED", lang);
         }
         if (optedOut(id)) return null;
+        if (!state.equals("HUMAN") && Rules.wantsPerson(text)) {
+            // the button sends English; keep the language the customer was already using
+            if (text.equals("Talk to a person")) lang = Brands.language(brand, c.get("language") == null ? "en" : (String) c.get("language"));
+            jdbc.sql("update conversations set language = ? where id = ?").params(lang, id).update();
+            state(id, "HUMAN", null);
+            jdbc.sql("insert into timeline (conversation_id, event) values (?, 'customer asked for a person')").param(id).update();
+            return Fallback.get("PERSON", lang);
+        }
         if (state.equals("CLOSED")) return null;
         if (state.equals("HUMAN")) {
             String ack = Fallback.get("WAITING", lang);
