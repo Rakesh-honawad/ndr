@@ -185,6 +185,8 @@ function Ops() {
                 onClick={() => api(`/ops/conversations/${sel.id}/takeover`, {}, key)}>Take over</button>
               <button disabled={current.state !== 'HUMAN'}
                 onClick={() => api(`/ops/conversations/${sel.id}/resume`, {}, key)}>Return to agent</button>
+              <button disabled={current.state === 'CLOSED' || current.state === 'OPTED_OUT'}
+                onClick={() => api(`/ops/conversations/${sel.id}/close`, {}, key)}>Close chat</button>
             </div>
             {(current.remark || current.disputed) && <div className="remark">
               <span>Courier remark: {current.remark || 'none'}</span>

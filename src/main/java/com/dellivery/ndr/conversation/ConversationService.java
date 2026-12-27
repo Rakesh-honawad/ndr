@@ -255,6 +255,17 @@ public class ConversationService {
         return Texts.get(text, lang);
     }
 
+    /** The desk ends a chat. Nothing is written to the TMS. */
+    public void close(UUID id) {
+        synchronized (locks.computeIfAbsent(id, k -> new Object())) {
+            var rows = jdbc.sql("update conversations set state = 'CLOSED', pending = null where id = ? and state not in ('CLOSED', 'OPTED_OUT') returning language")
+                    .param(id).query().listOfRows();
+            if (rows.isEmpty()) return;
+            save(id, "agent", Fallback.get("CLOSED_BY_DESK", String.valueOf(rows.get(0).get("language"))));
+            jdbc.sql("insert into timeline (conversation_id, event) values (?, 'closed by desk')").param(id).update();
+        }
+    }
+
     /** Gives a taken-over or handed-off conversation back to the agent. */
     public void resume(UUID id) {
         synchronized (locks.computeIfAbsent(id, k -> new Object())) {

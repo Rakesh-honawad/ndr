@@ -40,6 +40,12 @@ public final class Fallback {
             case "ta" -> "தயவுசெய்து காத்திருங்கள். எங்கள் டெலிவரி சப்போர்ட் எக்ஸிகியூட்டிவ் இங்கே பதிலளிப்பார்.";
             default -> "Please wait. Our Delivery Support Executive will reply to you here.";
         };
+        if (key.equals("CLOSED_BY_DESK")) return switch (lang) {
+            case "hi" -> "यह चैट बंद कर दी गई है। धन्यवाद।";
+            case "hinglish" -> "Yeh chat band kar di gayi hai. Dhanyavaad.";
+            case "ta" -> "இந்த உரையாடல் முடிக்கப்பட்டது. நன்றி.";
+            default -> "This chat is now closed. Thank you.";
+        };
         if (key.equals("DECLINED")) return switch (lang) {
             case "hi" -> "ठीक है, कुछ नहीं बदला गया। आप क्या चाहते हैं: नया दिन और समय, नया पता, ऑनलाइन पेमेंट, या पार्सल वापस?";
             case "hinglish" -> "Theek hai, kuch nahi badla. Aap kya chahte hain: naya din aur time, naya address, online payment, ya parcel wapas?";

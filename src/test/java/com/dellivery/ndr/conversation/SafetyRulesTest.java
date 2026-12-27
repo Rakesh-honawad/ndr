@@ -76,7 +76,7 @@ class SafetyRulesTest {
 
     @Test
     void asksForAPerson() {
-        for (String s : new String[] {"Talk to a person", "I want to speak with a real human", "connect me to an agent",
+        for (String s : new String[] {"Talk to a person", "I want to speak with a real human", "connect me to an agent", "but i want to talk to manager",
                 "kisi se baat karni hai", "agent se baat karao", "किसी से बात करनी है"}) assertTrue(Rules.wantsPerson(s), s);
         for (String s : new String[] {"I will be the person at home", "tell the agent to come tomorrow", "kal baat karte hain"})
             assertFalse(Rules.wantsPerson(s), s);

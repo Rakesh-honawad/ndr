@@ -30,8 +30,8 @@ public final class Rules {
 
     /** The customer asks for a person, by button or in their own words. */
     public static boolean wantsPerson(String text) {
-        return norm(text).matches(".* ((talk|speak|chat|connect)( me)? (to|with) (a |an |the |your )?(real |live )?(person|human|agent|executive|someone)"
-                + "|customer care|(human|agent|insaan|executive) se baat|kisi (aadmi |insaan )?se baat) .*")
+        return norm(text).matches(".* ((talk|speak|chat|connect)( me)? (to|with) (a |an |the |your )?(real |live )?(person|human|agent|executive|someone|manager|supervisor)"
+                + "|customer care|(human|agent|insaan|executive|manager) se baat|kisi (aadmi |insaan )?se baat) .*")
                 || text.matches("(?s).*((किसी|इंसान|एजेंट) से बात|(ஆளுடன்|மனிதருடன்|ஒருவருடன்) பேச).*");
     }
 

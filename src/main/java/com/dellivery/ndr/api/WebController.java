@@ -89,6 +89,12 @@ public class WebController {
         service.resume(id);
     }
 
+    @PostMapping("/ops/conversations/{id}/close")
+    public void close(@RequestHeader("X-Ops-Key") String key, @PathVariable UUID id) {
+        check(key);
+        service.close(id);
+    }
+
     @PostMapping("/ops/conversations/{id}/reply")
     public void reply(@RequestHeader("X-Ops-Key") String key, @PathVariable UUID id, @RequestBody Map<String, String> in) {
         check(key);
