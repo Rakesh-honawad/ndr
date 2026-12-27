@@ -41,7 +41,8 @@ public class GeminiExtractor {
         try {
             String body = json.writeValueAsString(Map.of(
                     "systemInstruction", Map.of("parts", List.of(Map.of("text", RULES))),
-                    "contents", List.of(Map.of("parts", List.of(Map.of("text", "TODAY: " + today + " " + today.getDayOfWeek() + "\nREPLY: " + safe)))),
+                    "contents", List.of(Map.of("parts", List.of(Map.of("text", "TODAY: " + today + " " + today.getDayOfWeek() + ", time now "
+                    + java.time.LocalTime.now(java.time.ZoneId.of("Asia/Kolkata")).withSecond(0).withNano(0) + " IST\nREPLY: " + safe)))),
                     "generationConfig", Map.of("responseMimeType", "application/json")));
             var request = HttpRequest.newBuilder(URI.create(
                     "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))

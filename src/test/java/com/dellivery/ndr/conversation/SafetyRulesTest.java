@@ -61,4 +61,16 @@ class SafetyRulesTest {
         assertNotNull(PiiGuard.safe("आपके पास मेरा ऑर्डर है?", null));
         assertNull(PiiGuard.safe("मंदिर के पास", null));
     }
+
+    @Test
+    void slotIsRecheckedAtConfirmation() {
+        LocalDate monday = LocalDate.of(2026, 12, 28);
+        assertEquals(0, Rules.dayOffset("this morning"));
+        assertEquals(0, Rules.dayOffset("tonight"));
+        assertEquals("evening", Rules.slot("tonight"));
+        assertTrue(Rules.stillBookable(monday, "evening", monday.atTime(19, 59)));
+        assertFalse(Rules.stillBookable(monday, "evening", monday.atTime(20, 0)));
+        assertFalse(Rules.stillBookable(monday, "morning", monday.atTime(12, 5)));
+        assertFalse(Rules.stillBookable(monday, "morning", monday.plusDays(1).atTime(9, 0)));
+    }
 }

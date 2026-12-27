@@ -310,6 +310,11 @@ public class ConversationService {
             state(id, "HUMAN", null);
             return Fallback.get("HANDOFF", lang);
         }
+        if (action.equals("reattempt") && !Rules.stillBookable(LocalDate.parse(date), slot,
+                java.time.LocalDateTime.now(ZoneId.of("Asia/Kolkata")))) {
+            ask(id, "COLLECTING", Map.of("action", "reattempt"));
+            return Fallback.get("EXPIRED", lang);
+        }
         var status = switch (action) {
             case "reattempt" -> write(id, c, n, "reattempt",
                     Map.of("date", date, "slot", slot, "note", id + "-" + n), Applied.reattempt(date, slot));

@@ -90,7 +90,7 @@ public final class Rules {
     }
 
     public static String slot(String text) {
-        String t = norm(text).replaceAll(" eve ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
+        String t = norm(text).replaceAll(" eve ", " evening ").replaceAll(" tonight ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
                 .replaceAll(" not (morning|afternoon|evening) ", " ")
                 .replaceAll(" (morning|afternoon|evening|subah|dopahar|shaam) (nahi|nahin) ", " ");
         Map<String, String[]> words = new LinkedHashMap<>();
@@ -113,6 +113,8 @@ public final class Rules {
     public static Integer dayOffset(String text) {
         String t = norm(text)
                 .replaceAll(" (tmrw|tmr|tmrrw|2moro|tomm?orow) ", " tomorrow ")
+                .replaceAll(" this (?=(morning|afternoon|evening) )", " today ")
+                .replaceAll(" tonight ", " today ")
                 .replaceAll(" (after|in) (2|two) days | (2|do) din (baad|bad) ", " day after tomorrow ")
                 .replaceAll(" (today|aaj|tomorrow|kal) (nahi|nahin) ", " ")
                 .replaceAll(" not (today|tomorrow) ", " ");
@@ -165,6 +167,11 @@ public final class Rules {
         int end = switch (slot) { case "morning" -> 12; case "afternoon" -> 16; case "evening" -> 20; default -> 24; };
         return date.equals(now.toLocalDate()) && now.getHour() >= end;
     }
+    /** Checked again at the moment of writing: time moves while we wait for the "yes". */
+    public static boolean stillBookable(LocalDate date, String slot, java.time.LocalDateTime now) {
+        return validDate(date, now.toLocalDate()) && !slotPassed(date, slot, now);
+    }
+
     public static boolean validDate(LocalDate date, LocalDate today) {
         return !date.isBefore(today) && !date.isAfter(today.plusDays(3))
                 && date.getDayOfWeek() != DayOfWeek.SUNDAY;
