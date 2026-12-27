@@ -17,7 +17,10 @@ public final class Rules {
 
     public static boolean isStop(String text) {
         String t = norm(text.replace('\u2019', '\''));
-        return t.matches(" (please |pls |plz )?(stop|unsubscribe|band karo|stop it|stop all|stop please|stop pls) ")
+        return t.matches(".* (remove (my|this) (number|no)|quit (messaging|msging|texting|calling)( me)?) .*")
+                || t.matches(".* (message|messages|msg)( (karna|bhejna|mujhe))? band (karo|kar do|karein|kijiye) .*")
+                || text.matches("(?s).*(\u092E\u0948\u0938\u0947\u091C|\u092E\u0947\u0938\u0947\u091C|\u0938\u0902\u0926\u0947\u0936) (\u092D\u0947\u091C\u0928\u093E|\u0915\u0930\u0928\u093E) \u092C\u0902\u0926.*")
+                || t.matches(" (please |pls |plz )?(stop|unsubscribe|band karo|stop it|stop all|stop please|stop pls) ")
                 || t.matches(".* (stop (bhejna|messaging|msging|messaging me|sending|calling|texting|msg|messages)|unsubscribe|(don't|dont|do not) (message|msg|text|contact)"
                         + "|(message|messages|msg) (band karo|band kar do|mat bhejo|mat bhejna|mat karo|mat karna|na karo|na bhejo)) .*")
                 || text.matches("(?s).*(\u092E\u0948\u0938\u0947\u091C|\u092E\u0947\u0938\u0947\u091C|\u0938\u0902\u0926\u0947\u0936) (\u092E\u0924|\u092C\u0902\u0926).*")
@@ -69,9 +72,9 @@ public final class Rules {
     }
 
     private static final Set<String> YES = Set.of("yes", "yeah", "yep", "ok", "okay", "sure", "confirm", "confirmed",
-            "haan", "ha", "theek", "thik", "sahi", "\u0939\u093E\u0901", "\u0920\u0940\u0915", "\u0B86\u0BAE\u0BCD", "\u0B9A\u0BB0\u0BBF");
+            "haan", "ha", "y", "ya", "yup", "theek", "\u0B86\u0BAE\u0BBE", "thik", "sahi", "\u0939\u093E\u0901", "\u0920\u0940\u0915", "\u0B86\u0BAE\u0BCD", "\u0B9A\u0BB0\u0BBF");
     private static final Set<String> FILLER = Set.of("please", "go", "ahead", "ji", "hai", "correct", "do", "it", "kar",
-            "karo", "that's", "right", "\u091C\u0940", "\u0939\u0948", "\u0938\u0939\u0940");
+            "karo", "that's", "right", "bhai", "bhaiya", "sir", "\u091C\u0940", "\u0939\u0948", "\u0938\u0939\u0940");
 
     /** Every word must be a yes or a filler, so "yes but evening" is not a confirmation. */
     public static boolean isYes(String text) {
@@ -87,17 +90,37 @@ public final class Rules {
     public static String request(String text) {
         String t = norm(text);
         if (t.matches(".* (don't cancel|dont cancel|do not cancel|not cancel|cancel (mat|nahi|nahin|na)) .*")) return null;
-        if (t.matches(".* (pay online|online pay|online payment|upi|gpay|google pay|phonepe|phone pe|paytm) .*") || t.contains("\u0911\u0928\u0932\u093E\u0907\u0928") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD")) return "prepaid";
-        boolean unwanted = t.matches(".* (return it|return the (parcel|order)|(don't|dont|do not) want (it|this|the order|the parcel)) .*")
-                && dayOffset(text) == null && slot(text) == null && !t.matches(".* (don't|dont|do not|not) return .*");
+        if (t.matches(".* (pay online|online pay|online payment|upi|gpay|google pay|phonepe|phone pe|paytm) .*") || t.contains("\u0911\u0928\u0932\u093E\u0907\u0928") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD") || t.contains("\u0B86\u0BA9\u0BCD\u0BB2\u0BC8\u0BA9\u0BBF")) return "prepaid";
+        if (t.matches(".* (net ?banking|(pay|paid) (by|with) card|paise online|online (bhej|de|kar)) .*") && !t.matches(".* (nahi|not|don't|dont) .*"))
+            return "prepaid";
+        if (t.matches(".* (not my order|mera order nahi|parcel nahi lena|order nahi lena) .*") && dayOffset(text) == null)
+            return "rto";
+        if (text.contains("\u092E\u0947\u0930\u093E \u0911\u0930\u094D\u0921\u0930 \u0928\u0939\u0940\u0902")) return "rto";
+        if (t.contains("\u0BAA\u0BBE\u0BB0\u0BCD\u0B9A\u0BB2\u0BCD \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BBE\u0BAE\u0BCD") && dayOffset(text) == null) return "rto";
+        boolean unwanted = t.matches(".* (return it|return the (parcel|order)|send (it |the parcel )?back|(don't|dont|do not) want (it|this|the order|the parcel)) .*")
+                && dayOffset(text) == null && slot(text) == null && !t.matches(".* (don't|dont|do not|not) (return|send) .*");
         if (unwanted || t.matches(".* (never ordered|not ordered|didn't order|did not order|order nahi kiya|nahi chahiye|cancel) .*")
                 || t.contains("\u0911\u0930\u094D\u0921\u0930 \u0928\u0939\u0940\u0902 \u0915\u093F\u092F\u093E") || t.contains("\u0930\u0926\u094D\u0926")
                 || t.contains("\u0B86\u0BB0\u0BCD\u0B9F\u0BB0\u0BCD \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8") || t.contains("\u0BB0\u0BA4\u0BCD\u0BA4\u0BC1")) return "rto";
         return null;
     }
 
+    /** "6pm" or "10 am" as a slot word; hours outside delivery times are left alone. */
+    private static String byClock(String t) {
+        var m = java.util.regex.Pattern.compile(" (\\d{1,2}) ?(am|pm) ").matcher(t);
+        if (!m.find()) return t;
+        int hour = Integer.parseInt(m.group(1)) % 12 + (m.group(2).equals("pm") ? 12 : 0);
+        String slot = hour >= 8 && hour < 12 ? "morning" : hour >= 12 && hour < 16 ? "afternoon" : hour >= 16 && hour < 20 ? "evening" : null;
+        return slot == null ? t : t.substring(0, m.start()) + " " + slot + " " + t.substring(m.end());
+    }
+
     public static String slot(String text) {
-        String t = norm(text).replaceAll(" eve ", " evening ").replaceAll(" tonight ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
+        String t = byClock(norm(text))
+                .replaceAll(" before noon ", " morning ").replaceAll(" (post|after) lunch ", " afternoon ")
+                .replaceAll(" (savere|savera|subha|\u0938\u0935\u0947\u0930\u0947) ", " subah ")
+                .replaceAll(" \u0B95\u0BBE\u0BB2\u0BC8\u0BAF\u0BBF\u0BB2\u0BCD ", " \u0B95\u0BBE\u0BB2\u0BC8 ")
+                .replaceAll(" \u0BAE\u0BBE\u0BB2\u0BC8\u0BAF\u0BBF\u0BB2\u0BCD | \u0B9A\u0BBE\u0BAF(\u0B99\u0BCD\u0B95\u0BBE\u0BB2\u0BAE\u0BCD|\u0BA8\u0BCD\u0BA4\u0BBF\u0BB0\u0BAE\u0BCD) ", " \u0BAE\u0BBE\u0BB2\u0BC8 ")
+                .replaceAll(" eve ", " evening ").replaceAll(" tonight ", " evening ").replaceAll(" (mrng|morn) ", " morning ")
                 .replaceAll(" not (morning|afternoon|evening) ", " ")
                 .replaceAll(" (morning|afternoon|evening|subah|dopahar|shaam) (nahi|nahin) ", " ");
         Map<String, String[]> words = new LinkedHashMap<>();
@@ -119,6 +142,7 @@ public final class Rules {
     /** Days from today: 0, 1 or 2. Null if absent or if two different days are mentioned. */
     public static Integer dayOffset(String text) {
         String t = norm(text)
+                .replaceAll(" \u0BA8\u0BBE\u0BB3\u0BC8\u0B95\u0BCD\u0B95\u0BC1 ", " \u0BA8\u0BBE\u0BB3\u0BC8 ")
                 .replaceAll(" (tmrw|tmr|tmrrw|2moro|tomm?orow) ", " tomorrow ")
                 .replaceAll(" this (?=(morning|afternoon|evening) )", " today ")
                 .replaceAll(" tonight ", " today ")

@@ -81,4 +81,22 @@ class SafetyRulesTest {
         for (String s : new String[] {"I will be the person at home", "tell the agent to come tomorrow", "kal baat karte hain"})
             assertFalse(Rules.wantsPerson(s), s);
     }
+
+    @Test
+    void everydayPhrasings() {
+        assertEquals("morning", Rules.slot("before noon please"));
+        assertEquals("afternoon", Rules.slot("post lunch"));
+        assertEquals("evening", Rules.slot("6pm"));
+        assertNull(Rules.slot("11pm"));
+        assertEquals("morning", Rules.slot("kal savere"));
+        assertTrue(Rules.isYes("haan bhai"));
+        assertEquals("prepaid", Rules.request("net banking se"));
+        assertNull(Rules.request("online nahi kar sakta"));
+        assertEquals("rto", Rules.request("this is not my order"));
+        for (String s : new String[] {"remove my number", "quit messaging me", "message karna band karo", "संदेश भेजना बंद करें"})
+            assertTrue(Rules.isStop(s), s);
+        assertFalse(Rules.isStop("who gave you my number"));
+        assertEquals("rto", Rules.request("please send it back"));
+        assertNull(Rules.request("don't send it back"));
+    }
 }
