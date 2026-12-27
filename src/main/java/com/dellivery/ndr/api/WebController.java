@@ -52,17 +52,20 @@ public class WebController {
 
     @GetMapping("/ops/conversations")
     public Object list(@RequestHeader("X-Ops-Key") String key, @RequestParam(defaultValue = "") String state,
-            @RequestParam(defaultValue = "") String reason, @RequestParam(defaultValue = "") String q) {
+            @RequestParam(defaultValue = "") String reason, @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String disputed) {
         check(key);
         // triage: cases waiting for a person first, then the most money at risk
         return jdbc.sql("""
             select c.id, c.awb, c.state, c.language, e.payload->>'reason_code' as reason, e.payload->>'brand' as brand, e.payload->'customer'->>'name' as name,
-              e.payload->>'cod_amount' as cod, e.payload->>'attempt_no' as attempt
+              e.payload->>'cod_amount' as cod, e.payload->>'attempt_no' as attempt,
+              c.disputed_at is not null as disputed, e.payload->>'courier_remark' as remark
             from conversations c left join ndr_events e on e.ndr_id = c.ndr_id
             where (? = '' or c.state = ?) and (? = '' or e.payload->>'reason_code' = ?) and (? = '' or c.awb ilike '%' || ? || '%')
+              and (? = '' or c.disputed_at is not null)
             order by (c.state = 'HUMAN') desc, coalesce((e.payload->>'attempt_no')::int, 0) desc,
               coalesce((e.payload->>'cod_amount')::numeric, 0) desc, c.awb limit 200
-            """).params(state, state, reason, reason, q, q).query().listOfRows();
+            """).params(state, state, reason, reason, q, q, disputed).query().listOfRows();
     }
 
     @GetMapping("/ops/conversations/{id}")

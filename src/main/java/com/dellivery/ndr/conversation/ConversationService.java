@@ -72,6 +72,11 @@ public class ConversationService {
         synchronized (locks.computeIfAbsent(id, k -> new Object())) { // one message at a time
             String text = in.get("text");
             save(id, "customer", text);
+            // recorded for the desk only: the reply and any TMS write are unaffected
+            if (Dispute.claimed(text) && jdbc.sql("update conversations set disputed_at = now() where id = ? and disputed_at is null")
+                    .param(id).update() > 0)
+                jdbc.sql("insert into timeline (conversation_id, event) values (?, 'customer disputes the delivery attempt')")
+                        .param(id).update();
             com.dellivery.ndr.llm.Usage.take();
             String reply = handle(id, text);
             int[] used = com.dellivery.ndr.llm.Usage.take();

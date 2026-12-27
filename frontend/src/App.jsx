@@ -102,8 +102,9 @@ function Ops() {
   const [filter, setFilter] = useState('')
   const [reason, setReason] = useState('')
   const [q, setQ] = useState('')
+  const [disputed, setDisputed] = useState('')
   const [sel, setSel] = useState(null)
-  const list = usePoll(() => key ? api('/ops/conversations?' + new URLSearchParams({ state: filter, reason, q }), null, key) : Promise.resolve([]), [key, filter, reason, q])
+  const list = usePoll(() => key ? api('/ops/conversations?' + new URLSearchParams({ state: filter, reason, q, disputed }), null, key) : Promise.resolve([]), [key, filter, reason, q, disputed])
   const m = usePoll(() => key ? api('/ops/metrics', null, key) : Promise.resolve(null), [key])
   const d = usePoll(() => sel ? api('/ops/conversations/' + sel.id, null, key) : Promise.resolve(null), [sel?.id])
   const ships = usePoll(() => key ? api('/chat/shipments', null, key) : Promise.resolve([]), [key])
@@ -134,9 +135,13 @@ function Ops() {
           <select value={filter} onChange={e => setFilter(e.target.value)}>
             {['', 'HUMAN', 'COLLECTING', 'CONFIRMING', 'RESOLVED', 'CLOSED', 'OPTED_OUT'].map(s => <option key={s} value={s}>{s || 'All conversations'}</option>)}
           </select>
+          <select value={disputed} onChange={e => setDisputed(e.target.value)}>
+            <option value="">All attempts</option>
+            <option value="yes">Disputed attempts</option>
+          </select>
           {(list || []).map(c => (
             <button key={c.id} className={'item' + (c.id === sel?.id ? ' on' : '')} onClick={() => setSel(c)}>
-              <span>{c.awb}<small>{c.name} · {c.brand} · ₹{c.cod} · attempt {c.attempt}</small></span><em className={'tag ' + c.state}>{c.state}</em>
+              <span>{c.awb}<small>{c.name} · {c.brand} · ₹{c.cod} · attempt {c.attempt}</small>{c.disputed && <i className="dispute">Disputed attempt</i>}</span><em className={'tag ' + c.state}>{c.state}</em>
             </button>
           ))}
         </aside>
@@ -148,6 +153,10 @@ function Ops() {
               <button disabled={current.state !== 'HUMAN'}
                 onClick={() => api(`/ops/conversations/${sel.id}/resume`, {}, key)}>Return to agent</button>
             </div>
+            {(current.remark || current.disputed) && <div className="remark">
+              <span>Courier remark: {current.remark || 'none'}</span>
+              {current.disputed && <><i className="dispute">Disputed attempt</i><span>Customer says no visit or call. Not verified.</span></>}
+            </div>}
             <Thread list={d?.messages} mine={['agent', 'human']} />
             <Composer disabled={current.state !== 'HUMAN'} hint={current.state === 'HUMAN' ? 'Reply to customer' : 'Take over to reply'}
               onSend={text => api(`/ops/conversations/${sel.id}/reply`, { text }, key)} />
