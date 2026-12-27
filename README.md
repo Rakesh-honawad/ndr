@@ -216,8 +216,10 @@ Set `APP_URL` to test a deployment.
 |---|---|
 | 100 hand-written messy cases | 99/100 |
 | First 45 pilot-pack samples | 45/45 |
+| 34 fresh cases, first run before any tuning | 21/34 |
+| 26 harder cases, first run (stricter scoring) | 19/26 |
 
-The rules were tuned on these sets, so unseen messages will likely score lower.
+The first-run figures are the better guide to unseen messages. Gaps they found were fixed afterwards. The rules were tuned on these sets, so unseen messages will likely score lower.
 
 ## Known limitations
 - PII and phrase detection are pattern-based.

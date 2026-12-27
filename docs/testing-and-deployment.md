@@ -18,8 +18,10 @@ The sample file comes from the pilot pack.
 |---|---|
 | 100 hand-written messy cases | 99/100 |
 | First 45 pack samples | 45/45 |
+| 34 fresh cases, first run before any tuning | 21/34 |
+| 26 harder cases, first run (stricter scoring) | 19/26 |
 
-The rules were tuned on these sets, so unseen messages will likely score lower.
+The first-run figures are the better guide to unseen messages. Gaps they found were fixed afterwards. The rules were tuned on these sets, so unseen messages will likely score lower.
 
 ## Deployment
 Render builds the `Dockerfile`: the React app is built, packaged into the Spring Boot jar and run on Java 21 in IST.
