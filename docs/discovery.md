@@ -1,16 +1,18 @@
-# Dellivery NDR Rescue: discovery note
+# Discovery note
 
 ## Problem
-About 18% of cash-on-delivery shipments fail on the first attempt. Each return-to-origin (RTO) costs the brand ₹150–200, and brands are leaving over RTO rates.
+About 18% of cash-on-delivery shipments fail on the first attempt (an NDR). Each return-to-origin (RTO) costs the brand ₹150–200 in freight, and brands are leaving over RTO rates.
 
 ## Users
-- **Customer:** replies on chat in English, Hindi (Devanagari), Hinglish or Tamil. Some are angry or abusive.
-- **NDR desk (lead: Fatima):** watches conversations and takes over.
-- **Head of last-mile operations (Ritu):** tracks rescues and cost.
-- **TMS engineer (Karan):** owns the system we read from and write to.
+| User | Needs |
+|---|---|
+| Customer | Fix a failed delivery quickly, in English, Hindi, Hinglish or Tamil |
+| NDR desk (lead: Fatima) | See every chat, know which need a person, take over |
+| Ops head (Ritu) | Know how many parcels were rescued and at what cost |
+| TMS engineer (Karan) | No duplicate bookings, no abuse of the rate limit |
 
 ## Today
-A 40-person desk in Gurugram calls from a spreadsheet. They reach about 35% of customers, often after the shipment is already marked for return.
+A 40-person desk in Gurugram calls from a spreadsheet and reaches about 35% of customers, often after the parcel is already marked for return.
 
 ## Success metrics (4 weeks)
 | Metric | Now | Target |
@@ -19,36 +21,31 @@ A 40-person desk in Gurugram calls from a spreadsheet. They reach about 35% of c
 | Re-attempt success | not given | above 70% |
 | Median time to resolve | not given | under 2 hours |
 | Time to first contact | not given | within 30 minutes |
-| Cost per rescued shipment | not given | ₹10 or less, or explain why |
+| AI cost per rescue | not given | within ₹10 |
 
-In the pilot, **rescued** means a re-attempt was booked or the order moved to prepaid. It does not prove the parcel was delivered.
+In the pilot, **rescued** means a re-attempt was booked or the order moved to prepaid. It does not prove delivery.
 
 ## Scope
-- Ingest NDR events by polling (no webhook receiver yet).
-- Chat agent: new slot, corrected address, switch to prepaid, confirmed RTO.
+- Poll NDR events and start a chat for each new one.
+- Collect a new slot, a corrected address, a switch to prepaid or a confirmed return.
 - One reminder, then hand to the desk.
 - Ops console with filters, takeover, timeline and metrics.
 
 ## Not in scope
-- Real WhatsApp integration (a web chat stands in).
-- Sending payment links (the TMS does this).
+- Real WhatsApp (a web chat stands in) and voice calls.
+- A webhook receiver: polling is needed anyway because the webhook drops events.
 - Refunds, discounts or free delivery.
-- Voice calls (bonus, only if time allows).
 
-## Rules
-- Re-attempts: today to 3 days ahead (IST), no Sundays; morning, afternoon or evening.
+## Rules from the client
+- Re-attempts from today to 3 days ahead, no Sundays; morning, afternoon or evening.
 - No customer phone numbers or addresses in third-party AI logs.
-- STOP opts the customer out for good.
-- RTO only after the customer confirms. Don't argue with "I never ordered this".
-- Check pincode serviceability before writing an address.
+- After STOP, never message again.
 
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Write succeeds but the response is lost | Save intent first, retry with the same key, read the shipment back to verify |
-| Reused key silently ignores a change | New key per confirmed decision; compare reply with request |
-| 30 requests per minute per key | Per-key limiter; background sync pauses when the budget is low |
-| Webhook drops events | Always poll as well |
-| Address leaks to the LLM | Parse addresses in code; ask again or hand to desk |
-| "stop wasting my time" read as opt-out | Separate STOP phrases from abuse |
-| Sample conversations are templated | Add our own messy test cases |
+| A write succeeds but the response is lost | Save intent, reuse the key, read the shipment back |
+| A reused key silently ignores a change | New key per confirmed decision |
+| 30 requests a minute | Per-key limiter; background work pauses first |
+| Address reaches the AI | Detect and parse it in code |
+| Sample chats are templated | Add our own messy cases |

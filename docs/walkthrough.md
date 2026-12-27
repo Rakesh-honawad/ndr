@@ -1,19 +1,28 @@
 # Walkthrough
 
-## A wrong re-schedule, in 90 seconds
-**Report:** "The courier came in the morning, but the customer asked for evening."
+## Role-play: a wrong re-schedule, to the ops head
+"Ritu, a parcel was booked for the morning although the customer says they asked for the evening. I have found the chat by AWB and I am reading three things: what the customer typed, the confirmation we sent back, and the write receipt with its slot and status.
 
-1. **Find it:** search the AWB on the desk.
-2. **Read it:** the chat shows what the customer said, the write receipt shows the date, slot, status and idempotency key, and the timeline shows the order of events.
-3. **Act:** take over, apologise without promising compensation, and book the correct slot with the courier team.
-4. **Cause:** check whether the confirmation message showed the wrong slot (understanding) or the TMS shows a different one (write).
-5. **Prevent:** add the customer's wording to `eval/holdout.jsonl` and a test, then fix the rule.
+If our confirmation said morning and they agreed, we misread or explained it badly. If it said evening and the TMS shows morning, the write is at fault.
 
-## Trade-offs
-- Rules before the model: predictable and cheap, but phrasing they miss needs a model or a person.
-- Code writes, never the model.
-- Polling instead of webhooks, because the webhook drops events anyway.
-- Voice left out to protect safety and write correctness.
+The impact is one missed attempt and an unhappy customer. Now: the desk takes over, apologises without promising compensation, and fixes the slot with the courier team. Then: I add their wording as a test, fix the cause, and check other writes for the same pattern. I will report back with the finding, not a guess."
 
-## Week 1 measures
-Reply rate, confirmation drop-off, wrong-write rate, handoff rate, time to first contact, delivery after re-attempt.
+## Scoping trade-offs
+| Chose | Over | Cost |
+|---|---|---|
+| Rules first | Model for everything | Unusual wording needs the model or a person |
+| Code writes | Agent with tools | Less flexible, far safer |
+| Polling | Webhook plus polling | Slightly slower pickup |
+| Web chat | WhatsApp | Not the real channel yet |
+| One instance | Distributed | Cannot scale out as is |
+
+## Week 1 of a real rollout
+| Measure | Why |
+|---|---|
+| Time to first contact | The 30-minute promise |
+| Reply rate | Is chat reaching people |
+| Confirmation drop-off | Where customers give up |
+| Wrong-write rate | Must stay at zero |
+| Handoff rate and desk response time | Workload |
+| Delivery after re-attempt | Real success, not bookings |
+| RTO rate and cost per rescue | The business case |
